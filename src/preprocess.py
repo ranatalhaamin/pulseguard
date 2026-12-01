@@ -17,7 +17,7 @@ def cleanData(df):
 
 def splitByPatient(df):
     rng = np.random.RandomState(seed)
-    ids = df["patientId"].unique()
+    ids = np.array(sorted(df["patientId"].unique()))
     rng.shuffle(ids)
     n = len(ids)
     a = int(trainFraction * n)
