@@ -1,9 +1,111 @@
-# PulseGuard: An Explainable Patient Deterioration Early Warning System
-Academic prototype for Artificial Intelligence (BS IT-6 A, Bahria University Islamabad).
-Dataset: PhysioNet/Computing in Cardiology Challenge 2019.
+# PulseGuard
 
-> Research use only. Not for diagnosis, triage or treatment.
+PulseGuard is an explainable patient deterioration (sepsis) early-warning prototype built for the **CSC-411 Artificial Intelligence** course at Bahria University Islamabad. Using ICU time-series records from the PhysioNet/Computing in Cardiology Challenge 2019 (Training Set A), it builds causal 6-hour rolling vital-sign features, compares three class-balanced models (Logistic Regression, Random Forest, and XGBoost), maps XGBoost scores to Low / Medium / High risk tiers, and explains predictions using SHAP inside a Streamlit dashboard.
 
-## Run
-pip install -r requirements.txt
+> **Research use only. Not for diagnosis, triage or treatment.**
+> This is an academic student prototype with modest predictive scores (`ROC-AUC` ~`0.75`, `PR-AUC` ~`0.12`).
+
+---
+
+## Test Results (`outputs\testscores.csv`)
+
+Evaluated on the sealed test split (`3,051` patients, `118,675` hourly rows, `2.37%` positive hours; random baseline `PR-AUC` = `0.0237`; always predicting "no sepsis" gives `0.9763` accuracy):
+
+| Model | Alarm Level | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Sepsis Patients Caught | Normal Patients Alarmed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Logistic Regression | 0.744 | 0.9502 | 0.1572 | 0.2520 | 0.1936 | 0.7321 | 0.1081 | 0.416 | 0.083 |
+| Random Forest | 0.583 | 0.9359 | 0.1511 | 0.3692 | 0.2144 | 0.7539 | 0.1184 | 0.502 | 0.075 |
+| XGBoost | 0.760 | 0.9409 | 0.1570 | 0.3412 | 0.2151 | 0.7501 | 0.1177 | 0.427 | 0.027 |
+
+## Risk Level Table (`outputs\risktiers.csv`)
+
+Thresholds chosen on validation data for XGBoost (`models\risktiers.json`: `medium = 0.4526` at `60%` validation recall, `high = 0.7601` from validation F1 optimization):
+
+| Tier | Hours | Share of Hours (%) | Sepsis Rate (%) | Sepsis Hours Inside (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 92,633 | 78.1 | 1.16 | 38.3 |
+| Medium | 19,928 | 16.8 | 3.89 | 27.5 |
+| High | 6,114 | 5.2 | 15.70 | 34.1 |
+
+---
+
+## Project Structure
+
+```text
+pulseguard/
+├── app.py                  # Streamlit dashboard
+├── config.py               # Paths, seed, vital limits, window size
+├── requirements.txt        # Python dependencies
+├── README.md
+├── src/
+│   ├── dataloader.py       # Phase 1: load raw .psv files to rawdata.parquet
+│   ├── preprocess.py       # Phase 2: clean, split by patient, impute with train medians
+│   ├── features.py         # Phase 3: 38 backward 6-hour window features
+│   ├── train.py            # Phase 4: train Logistic Regression, Random Forest, XGBoost
+│   ├── evaluate.py         # Phase 5: pick validation thresholds and test metrics/plots
+│   ├── risklevels.py       # Phase 6a: Low / Medium / High tier thresholds and table
+│   └── explain.py          # Phase 6b: global and single-patient SHAP explanations
+├── models/
+│   ├── trainmedians.csv
+│   ├── featurecolumns.json
+│   ├── logisticmodel.joblib
+│   ├── forestmodel.joblib
+│   ├── boostmodel.joblib
+│   ├── bestcuts.json
+│   └── risktiers.json
+├── outputs/
+│   ├── windowexample.png
+│   ├── validationscores.csv
+│   ├── testscores.csv
+│   ├── roccurves.png
+│   ├── prcurves.png
+│   ├── confusionmatrices.png
+│   ├── risktiers.csv
+│   ├── risktiers.png
+│   ├── shapimportance.csv
+│   ├── shapglobal.png
+│   ├── shapbeeswarm.png
+│   └── shappatient.png
+├── report/
+│   ├── outline.md
+│   └── demoscript.md
+└── survey/
+    └── questions.md
+```
+
+---
+
+## How to Run
+
+1. Activate the virtual environment and install dependencies if needed (`pip install -r requirements.txt`).
+2. Place the PhysioNet Challenge 2019 Training Set A `.psv` files inside `data\raw` (for example `data\raw\trainingSetA\`).
+3. Run the pipeline in order from the project root:
+
+```powershell
+python -m src.dataloader
+python -m src.preprocess
+python -m src.features
+python -m src.train
+python -m src.evaluate
+python -m src.risklevels
+python -m src.explain
 streamlit run app.py
+```
+
+---
+
+## Dataset Credit
+
+Dataset: **PhysioNet / Computing in Cardiology Challenge 2019 — Early Prediction of Sepsis from Clinical Data** (Reyna et al., 2020; PhysioNet, Goldberger et al., 2000). Raw `.psv` files and processed `.parquet` files are excluded via `.gitignore` and are not stored in this repository.
+
+## Main Limitations
+
+- **Modest precision and false alarms:** Test PR-AUC is `0.1177` (XGBoost), and at the F1-optimal High threshold (`0.7601`), precision is `0.1570`—so roughly `84%` of High alarms are false alarms.
+- **Hour-level and stay-level metric limits:** Hourly F1 penalizes early alerts, while `sepsisPatientsCaught` (`0.427` for XGBoost) counts alarms even if they occur after sepsis onset.
+- **Training Set A and vitals only:** Set B (`20,000` patients) and laboratory columns were excluded, limiting cross-hospital generalization and biomarker signal.
+- **Heavy missing-value imputation:** `Temp` (`66.2%` missing) and `DBP` (`48.1%` missing) depend strongly on forward-fill and training medians.
+- **Length-of-stay dependence & uncalibrated scores:** `ICULOS` (`0.4891`) is the strongest SHAP feature, and class-weighted scores (`0` to `1`) are ranking scores, not true probabilities.
+
+---
+
+**Author:** Talha (`TO FILL` for full name), BS (IT)-6 (A), Bahria University Islamabad, CSC-411 Artificial Intelligence
