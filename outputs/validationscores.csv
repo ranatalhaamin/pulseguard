@@ -1,0 +1,4 @@
+model,rocAuc,prAuc,minutes
+Logistic Regression,0.7293,0.0848,0.0
+Random Forest,0.7602,0.09,0.1
+XGBoost,0.7632,0.094,0.0
