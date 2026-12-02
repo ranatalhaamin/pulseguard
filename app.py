@@ -1,4 +1,4 @@
-# app.py - PulseGuard dashboard (run with: streamlit run app.py)
+# app.py - PulseGuard dashboard, restyled to the Stitch design (run with: streamlit run app.py)
 import json
 import os
 import joblib
@@ -9,25 +9,174 @@ from config import dataProcessed, modelsDir, outputsDir, vitals, windowHours, ta
 from src.explain import getBooster, getShapValues, topReasons
 from src.features import addWindowFeatures
 
-st.set_page_config(page_title="PulseGuard", layout="wide")
+st.set_page_config(page_title="PulseGuard", page_icon="🫀", layout="wide")
 
-levelColors = {"Low": "#2e7d32", "Medium": "#ef6c00", "High": "#c62828"}
-suffixWords = {"mean": "average of last " + str(windowHours) + " hours",
+# ---------- theme: follows .streamlit/config.toml (base = light or dark) ----------
+themeName = st.get_option("theme.base") or "light"
+isDark = themeName == "dark"
+
+lightColors = {
+    "canvas": "#F8F9FC", "sidebar": "#F2F4F6", "card": "#FFFFFF", "border": "#D0D7DD",
+    "text": "#191C1E", "muted": "#40484D", "accent": "#00435A", "outline": "#70787D",
+    "hover": "#F2F4F6", "inputBg": "#F2F4F6", "chip": "#E1F3FF", "chipText": "#003547",
+    "pill": "#CBE3F2", "pillText": "#1D333E", "shadow": "0 1px 3px rgba(0,30,43,0.05)",
+    "bannerBg": "#FFF8E6", "bannerText": "#5C3800", "bannerBorder": "#E5C17B",
+    "Low": ("#0B4F39", "#E6F4EF", "#0F6B4E"),
+    "Medium": ("#6B3800", "#FFF3DC", "#8A4B00"),
+    "High": ("#7D1010", "#FDEAEA", "#A81818"),
+    "up": "#C93B2B", "down": "#1A659E", "line": "#00435A", "grid": "#E7E8EB",
+    "headFont": "Libre Franklin", "bodyFont": "Source Sans 3", "monoFont": "Source Code Pro",
+    "fontLink": "family=Libre+Franklin:wght@600;700&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro:wght@500;700",
+}
+darkColors = {
+    "canvas": "#101416", "sidebar": "#161B1E", "card": "#1C2226", "border": "#2F3940",
+    "text": "#E0E3E5", "muted": "#B4BFC6", "accent": "#88D0F4", "outline": "#5C676E",
+    "hover": "#252C31", "inputBg": "#161B1E", "chip": "#1F3A48", "chipText": "#88D0F4",
+    "pill": "#2B3A44", "pillText": "#CBE3F2", "shadow": "none",
+    "bannerBg": "#2D2312", "bannerText": "#FAD084", "bannerBorder": "#6E521F",
+    "Low": ("#8CE6C3", "#123328", "#5CD6A9"),
+    "Medium": ("#FAD084", "#36260B", "#F5B851"),
+    "High": ("#FFB4AB", "#3D1719", "#FF7B72"),
+    "up": "#F07167", "down": "#64B5F6", "line": "#88D0F4", "grid": "#252C31",
+    "headFont": "Albert Sans", "bodyFont": "PT Sans", "monoFont": "PT Mono",
+    "fontLink": "family=Albert+Sans:wght@600;700&family=PT+Sans:wght@400;700&family=PT+Mono",
+}
+c = darkColors if isDark else lightColors
+levelIcons = {"Low": "check_circle", "Medium": "warning", "High": "error"}
+
+cssTemplate = """
+<style>
+@import url('https://fonts.googleapis.com/css2?@fontLink@&display=swap');
+html, body, .stApp, [data-testid="stMarkdownContainer"] { font-family: '@bodyFont@', sans-serif; }
+h1, h2, h3, .headfont { font-family: '@headFont@', sans-serif !important; }
+.monofont { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
+.icon { font-family: 'Material Symbols Rounded'; text-transform: none; white-space: nowrap; font-weight: normal; font-style: normal;
+        font-size: 20px; line-height: 1; vertical-align: middle; letter-spacing: normal; }
+.stApp { background: @canvas@; color: @text@; }
+[data-testid="stHeader"] { background: transparent; }
+.stAppDeployButton, [data-testid="stToolbar"] { display: none; }
+.block-container { max-width: 1140px; padding: 24px 32px 32px 32px; }
+[data-testid="stSidebar"] { background: @sidebar@; border-right: 1px solid @border@; }
+[data-testid="stSidebar"] > div:first-child { padding-top: 8px; }
+
+/* cards */
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background: @card@; border: 1px solid @border@ !important; border-radius: 12px;
+  box-shadow: @shadow@; }
+.card { background: @card@; border: 1px solid @border@; border-radius: 12px; padding: 20px;
+        box-shadow: @shadow@; height: 100%; box-sizing: border-box; }
+.cardlabel { display: flex; justify-content: space-between; align-items: center;
+             font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+             color: @muted@; }
+.cardnote { font-size: 13px; color: @muted@; margin-top: 6px; }
+.cardtitle { font-family: '@headFont@', sans-serif; font-size: 16px; font-weight: 600; color: @text@; margin: 0; }
+.cardsub { font-size: 13px; color: @muted@; margin: 2px 0 0 0; }
+.bigscore { font-family: '@monoFont@', monospace; font-size: 32px; font-weight: 700;
+            font-variant-numeric: tabular-nums; color: @text@; margin: 10px 0 4px 0; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 700; }
+.levelrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 8px 0; }
+.legendrow { display: flex; gap: 16px; font-size: 13px; color: @muted@; flex-wrap: wrap; }
+.legendrow .icon { font-size: 15px; }
+
+/* header */
+.pagetitle { font-family: '@headFont@', sans-serif; font-size: 36px; font-weight: 700;
+             letter-spacing: -0.5px; line-height: 44px; margin: 0; color: @text@; }
+.pagesub { font-size: 15px; color: @muted@; margin: 4px 0 0 0; }
+.patientpill { padding: 4px 12px; border-radius: 999px; background: @sidebar@; border: 1px solid @border@;
+               font-family: '@monoFont@', monospace; font-size: 12px; color: @muted@; white-space: nowrap; }
+.banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px;
+          background: @bannerBg@; color: @bannerText@; border: 1px solid @bannerBorder@;
+          font-weight: 600; font-size: 14px; margin: 16px 0 20px 0; }
+
+/* sidebar parts */
+.brandrow { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 16px 0;
+            border-bottom: 1px solid @border@; margin-bottom: 16px; }
+.brandleft { display: flex; align-items: center; gap: 10px; }
+.brandicon { width: 32px; height: 32px; border-radius: 4px; background: @accent@; color: @canvas@;
+             display: flex; align-items: center; justify-content: center; }
+.brandname { font-family: '@headFont@', sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; color: @text@; }
+.brandsub { font-size: 13px; color: @muted@; line-height: 16px; }
+.chip { padding: 2px 8px; border-radius: 999px; background: @chip@; color: @chipText@; font-size: 12px; font-weight: 600; }
+.notebox { display: flex; gap: 10px; padding: 14px; border-radius: 8px; background: @card@;
+           border: 1px solid @border@; font-size: 13px; color: @muted@; margin-top: 8px; }
+.notebox .icon { color: @accent@; }
+.sidefoot { border-top: 1px solid @border@; margin-top: 24px; padding-top: 14px; font-size: 13px; color: @muted@; }
+.sidefoot p { margin: 0 0 4px 0; }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: @muted@; }
+[data-testid="stSidebar"] div[role="radiogroup"] { gap: 8px; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label { background: @card@; border: 1px solid @border@;
+    border-radius: 8px; padding: 10px; width: 100%; transition: border-color 120ms ease-out; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label:hover { border-color: @outline@; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) { border-color: @accent@; }
+
+/* expanders */
+[data-testid="stExpander"] { background: @card@; border: 1px solid @border@; border-radius: 12px;
+                             box-shadow: @shadow@; overflow: hidden; }
+[data-testid="stExpander"] details { border: none; }
+[data-testid="stExpander"] summary { padding: 14px 20px; transition: background 120ms ease-out; }
+[data-testid="stExpander"] summary:hover { background: @hover@; }
+[data-testid="stExpander"] summary p { font-family: '@headFont@', sans-serif; font-size: 16px; font-weight: 600; }
+[data-testid="stExpander"] [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600; color: @muted@; }
+[data-testid="stNumberInput"] input { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
+
+/* shap rows */
+.shaprow { display: grid; grid-template-columns: 34% 50% 12%; align-items: center; gap: 12px; margin-bottom: 10px; }
+.shaplabel { text-align: right; font-size: 13px; color: @text@; }
+.shaptrack { display: grid; grid-template-columns: 1fr 1fr; height: 24px; background: @sidebar@; border-radius: 4px; }
+.shapleft { border-right: 1px solid @outline@; display: flex; justify-content: flex-end; align-items: center; padding-right: 2px; }
+.shapright { display: flex; align-items: center; padding-left: 2px; }
+.barup { height: 16px; background: @up@; border-radius: 0 4px 4px 0; }
+.bardown { height: 16px; background: @down@; border-radius: 4px 0 0 4px; }
+.shapvalue { font-family: '@monoFont@', monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+.keybox { border-top: 1px solid @border@; padding-top: 12px; margin-top: 8px; font-size: 13px; color: @muted@; }
+.keybox ul { margin: 6px 0 0 0; padding-left: 18px; }
+.keybox li { margin-bottom: 4px; }
+.keybox strong { color: @text@; }
+.keylegend { display: flex; gap: 16px; font-size: 12px; font-weight: 600; }
+.swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+/* reliability table */
+.reltable { width: 100%; border-collapse: collapse; text-align: left; }
+.reltable th { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+               color: @muted@; padding: 8px 16px 8px 0; border-bottom: 1px solid @border@; }
+.reltable td { padding: 10px 16px 10px 0; border-bottom: 1px solid @border@; color: @text@; }
+.reltable td.num { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
+.footline { border-top: 1px solid @border@; margin-top: 24px; padding-top: 12px; display: flex;
+            justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: @muted@; }
+</style>
+"""
+css = cssTemplate
+for key, value in c.items():
+    if isinstance(value, str):
+        css = css.replace("@" + key + "@", value)
+st.markdown(css, unsafe_allow_html=True)
+
+# ---------- words a nurse can read ----------
+suffixWords = {"mean": "6h mean",
                "min": "lowest in last " + str(windowHours) + " hours",
                "max": "highest in last " + str(windowHours) + " hours",
-               "change": "change since " + str(windowHours - 1) + " hours ago"}
+               "change": "change over " + str(windowHours) + " hours"}
 
 
 def friendlyName(feature):
-    # turns names like HRmax into words a nurse can read
     if feature == "ICULOS":
         return "Hours in ICU"
     for vital in vitals:
         if feature == vital:
             return vital + " (now)"
         if feature.startswith(vital) and feature[len(vital):] in suffixWords:
-            return vital + ": " + suffixWords[feature[len(vital):]]
+            return vital + " " + suffixWords[feature[len(vital):]]
     return feature
+
+
+def niceNumber(value):
+    value = float(value)
+    return str(int(round(value))) if abs(value - round(value)) < 0.05 else str(round(value, 1))
+
+
+def icon(name, extra=""):
+    return "<span class='icon' " + extra + ">" + name + "</span>"
 
 
 @st.cache_resource
@@ -50,25 +199,55 @@ def findLevel(score, tiers):
     return "Low"
 
 
-# ---------- top of the page ----------
-st.title("PulseGuard")
-st.caption("An explainable early warning prototype for patient deterioration (sepsis)")
-st.warning("Research use only. This is a student prototype built on past ICU records. "
-           "It is not for diagnosis, triage or treatment.")
+def badge(level):
+    text, back, line = c[level]
+    return ("<span class='pill' style='padding:6px 14px;background:" + back + ";color:" + text
+            + ";border:1px solid " + line + "'>" + icon(levelIcons[level]) + level.upper() + "</span>")
 
+
+def chartLayout(height):
+    return dict(paper_bgcolor=c["card"], plot_bgcolor=c["card"], height=height,
+                font=dict(family=c["bodyFont"] + ", sans-serif", size=13, color=c["text"]),
+                margin=dict(l=44, r=96, t=30, b=36), hovermode="x unified",
+                xaxis=dict(showgrid=False, linecolor=c["grid"], tickfont=dict(color=c["muted"]),
+                           title=dict(text="Hour of stay", font=dict(color=c["muted"]))),
+                yaxis=dict(showgrid=True, gridcolor=c["grid"], zeroline=False,
+                           tickfont=dict(color=c["muted"])),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+
+
+chartConfig = {"displayModeBar": False}
+
+# ---------- load ----------
 try:
     model, booster, featureNames, tiers, table = loadEverything()
 except Exception as problem:
     st.error("Some project files are missing. Run the earlier phases first. Details: " + str(problem))
     st.stop()
 
-# ---------- sidebar: choose a patient and an hour ----------
-st.sidebar.header("Choose a patient")
+testFile = os.path.join(outputsDir, "testscores.csv")
+rocText, prText = "", ""
+if os.path.exists(testFile):
+    scoreTable = pd.read_csv(testFile)
+    boostRow = scoreTable[scoreTable["model"] == "XGBoost"]
+    if len(boostRow) > 0:
+        rocText = "ROC-AUC " + format(float(boostRow["rocAuc"].iloc[0]), ".2f")
+        prText = "PR-AUC " + format(float(boostRow["prAuc"].iloc[0]), ".2f")
+qualityText = rocText + " · " + prText if rocText else ""
+
+# ---------- sidebar ----------
+st.sidebar.markdown(
+    "<div class='brandrow'><div class='brandleft'><div class='brandicon'>" + icon("monitor_heart")
+    + "</div><div><div class='brandname'>PulseGuard</div><div class='brandsub'>ICU Sepsis Prototype</div></div></div>"
+    "<span class='chip'>v1.0</span></div>", unsafe_allow_html=True)
+
 group = st.sidebar.radio("Patient group", ["Developed sepsis", "Did not develop sepsis"])
 everSick = table.groupby("patientId")[target].max()
+stayLengths = table.groupby("patientId").size()
 wanted = 1 if group == "Developed sepsis" else 0
 patientIds = sorted(everSick[everSick == wanted].index)
-patientId = st.sidebar.selectbox("Patient", patientIds)
+patientId = st.sidebar.selectbox("Patient ID", patientIds,
+                                 format_func=lambda one: one + " (" + str(int(stayLengths[one])) + "h stay)")
 
 stayAll = table[table["patientId"] == patientId].sort_values("hour").reset_index(drop=True)
 lastHour = len(stayAll) - 1
@@ -78,12 +257,29 @@ if lastHour > 0:
     hour = st.sidebar.slider("Hour of ICU stay", 0, lastHour, defaultHour, key="hour" + patientId)
 else:
     hour = 0
-st.sidebar.caption("The dashboard only uses data up to the chosen hour. It never looks ahead.")
+st.sidebar.markdown(
+    "<div class='notebox'>" + icon("info") + "<span>Only vital signs recorded up to <strong>Hour "
+    + str(hour) + "</strong> are used for this prediction. The dashboard never looks ahead. Missing readings use the last known value, as in training.</span></div>",
+    unsafe_allow_html=True)
+st.sidebar.markdown(
+    "<div class='sidefoot'><p><strong>PhysioNet/CinC Challenge 2019</strong></p>"
+    "<p>20,336 de-identified ICU patients</p><p class='monofont'>Test: " + qualityText + "</p></div>",
+    unsafe_allow_html=True)
 
-# ---------- what if: edit the latest vitals ----------
+# ---------- header ----------
+st.markdown(
+    "<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap'>"
+    "<div><h1 class='pagetitle'>PulseGuard</h1><p class='pagesub'>Explainable early warning prototype for ICU "
+    "sepsis risk using XGBoost and SHAP feature attributions.</p></div>"
+    "<span class='patientpill'>Patient " + patientId + " · Hour " + str(hour) + "</span></div>"
+    "<div class='banner' role='alert'>" + icon("science", "style='font-size:22px'")
+    + "<span>Research use only. Not for diagnosis, triage or treatment.</span></div>",
+    unsafe_allow_html=True)
+
+# ---------- what if ----------
 stay = stayAll.iloc[: hour + 1].copy()
 originalRow = stayAll.iloc[hour]
-with st.expander("What if? Change the latest vitals"):
+with st.expander("What if? Change the latest vitals", expanded=False, icon=":material/tune:"):
     st.caption("Edit the values for the chosen hour and watch the risk change. Earlier hours stay as they are.")
     boxes = st.columns(len(vitals))
     for box, vital in zip(boxes, vitals):
@@ -101,74 +297,150 @@ row = featureTable[featureNames].iloc[[-1]]
 values, start = getShapValues(booster, row)
 reasons = topReasons(values[0], row.iloc[0], 8)
 
-# ---------- result ----------
-first, second, third = st.columns(3)
-first.metric("Risk score (0 to 1)", round(score, 3))
-second.markdown("**Risk level**")
-second.markdown("<div style='background:" + levelColors[level] + ";color:white;padding:14px;"
-                "border-radius:8px;text-align:center;font-size:28px;font-weight:bold'>"
-                + level.upper() + "</div>", unsafe_allow_html=True)
+# ---------- three result cards ----------
+mediumText = format(tiers["medium"], ".2f")
+highText = format(tiers["high"], ".2f")
 labelText = "Sepsis" if int(originalRow[target]) == 1 else "No sepsis"
-third.metric("Dataset label at this hour", labelText)
-third.caption("For comparison only. The model never sees this label."
-              + (" Vitals were edited, so the score is a what if." if edited else ""))
-st.caption("The risk score is a ranking score from a class weighted model. It is not a percent chance of sepsis.")
+labelNote = "Dataset label shown for comparison only. The model never sees it."
+if edited:
+    labelNote += " Vitals were edited, so the score is a what if."
+
+first, second, third = st.columns(3)
+first.markdown(
+    "<div class='card'><div class='cardlabel'><span>Risk score (0 to 1)</span>" + icon("analytics")
+    + "</div><div class='bigscore'>" + format(score, ".3f") + "</div>"
+    "<div class='cardnote'>Model ranking score at Hour " + str(hour) + " (not a probability)</div></div>",
+    unsafe_allow_html=True)
+second.markdown(
+    "<div class='card'><div class='cardlabel'><span>Risk level</span>" + icon("shield") + "</div>"
+    "<div class='levelrow'>" + badge(level) + "<span class='cardnote' style='margin:0'>"
+    + ("Score ≥ " + highText if level == "High" else
+       "Score " + mediumText + " to " + highText if level == "Medium" else "Score &lt; " + mediumText)
+    + "</span></div><div class='legendrow'>"
+    "<span style='color:" + c["Low"][2] + "'>" + icon("check_circle") + " <span style='color:" + c["muted"]
+    + "'>Low &lt; " + mediumText + "</span></span>"
+    "<span style='color:" + c["Medium"][2] + "'>" + icon("warning") + " <span style='color:" + c["muted"]
+    + "'>Medium " + mediumText + " to " + highText + "</span></span></div></div>",
+    unsafe_allow_html=True)
+third.markdown(
+    "<div class='card'><div class='cardlabel'><span>Dataset label at this hour</span>" + icon("dataset")
+    + "</div><div class='levelrow'><span class='pill' style='padding:6px 12px;background:" + c["pill"]
+    + ";color:" + c["pillText"] + "'>" + icon("fact_check") + labelText + "</span></div>"
+    "<div class='cardnote'>" + labelNote + "</div></div>", unsafe_allow_html=True)
+
+st.write("")
 
 # ---------- charts ----------
 hours = list(featureTable["hour"])
 leftChart, rightChart = st.columns(2)
 
-riskFigure = go.Figure()
-riskFigure.add_trace(go.Scatter(x=hours, y=list(scores), mode="lines+markers", name="Risk score"))
-riskFigure.add_hline(y=tiers["medium"], line_dash="dash", line_color=levelColors["Medium"],
-                     annotation_text="Medium level")
-riskFigure.add_hline(y=tiers["high"], line_dash="dash", line_color=levelColors["High"],
-                     annotation_text="High level")
-riskFigure.update_layout(title="Risk score over the stay", xaxis_title="Hour of stay",
-                         yaxis_title="Risk score", yaxis_range=[0, 1], height=360,
-                         margin=dict(l=10, r=10, t=50, b=10), showlegend=False)
-leftChart.plotly_chart(riskFigure, width="stretch")
+with leftChart.container(border=True):
+    st.markdown("<p class='cardtitle'>Risk score over the stay</p><p class='cardsub'>Hours "
+                + str(hours[0]) + " to " + str(hours[-1]) + " · Thresholds at " + mediumText
+                + " (Medium) and " + highText + " (High)</p>", unsafe_allow_html=True)
+    riskFigure = go.Figure()
+    riskFigure.add_trace(go.Scatter(x=hours, y=list(scores), mode="lines+markers", name="Risk score",
+                                    line=dict(color=c["line"], width=2.5), marker=dict(size=5),
+                                    hovertemplate="%{y:.3f}"))
+    riskFigure.add_hline(y=tiers["medium"], line_dash="dash", line_color=c["Medium"][2],
+                         annotation_text="Medium " + mediumText, annotation_position="right")
+    riskFigure.add_hline(y=tiers["high"], line_dash="dash", line_color=c["High"][2],
+                         annotation_text="High " + highText, annotation_position="right")
+    riskFigure.update_layout(**chartLayout(330), showlegend=False)
+    riskFigure.update_yaxes(range=[0, 1], title=dict(text="Risk score", font=dict(color=c["muted"])))
+    st.plotly_chart(riskFigure, width="stretch", config=chartConfig)
 
-vitalChoice = rightChart.selectbox("Vital sign to plot", vitals, key="vital" + patientId)
-vitalFigure = go.Figure()
-vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice]),
-                                 mode="lines+markers", name=vitalChoice))
-vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice + "mean"]),
-                                 mode="lines", line=dict(dash="dot"),
-                                 name="average of last " + str(windowHours) + " hours"))
-vitalFigure.update_layout(title=vitalChoice + " over the stay", xaxis_title="Hour of stay",
-                          height=320, margin=dict(l=10, r=10, t=50, b=10),
-                          legend=dict(orientation="h"))
-rightChart.plotly_chart(vitalFigure, width="stretch")
-rightChart.caption("Missing readings are filled with the last known value, the same way as in training.")
+with rightChart.container(border=True):
+    titleBox, pickBox = st.columns([3, 2])
+    vitalChoice = pickBox.selectbox("Vital sign to plot", vitals, key="vital" + patientId,
+                                    label_visibility="collapsed")
+    titleBox.markdown("<p class='cardtitle'>Vital sign over the stay</p><p class='cardsub'>Hourly reading vs. "
+                      + str(windowHours) + "-hour rolling average</p>", unsafe_allow_html=True)
+    vitalFigure = go.Figure()
+    vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice]), mode="lines+markers",
+                                     name=vitalChoice, line=dict(color=c["line"], width=2.5),
+                                     marker=dict(size=5)))
+    vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice + "mean"]), mode="lines",
+                                     name=str(windowHours) + "h average",
+                                     line=dict(color=c["muted"], dash="dot", width=2)))
+    vitalFigure.update_layout(**chartLayout(330))
+    vitalFigure.update_layout(margin=dict(l=44, r=20, t=30, b=36))
+    st.plotly_chart(vitalFigure, width="stretch", config=chartConfig)
+
+st.write("")
 
 # ---------- why this score ----------
-st.subheader("Why this score?")
-names = [friendlyName(r.feature) + " = " + str(round(float(r.value), 1)) for r in reasons.itertuples()]
-colors = ["#c62828" if push > 0 else "#1565c0" for push in reasons["push"]]
-reasonFigure = go.Figure(go.Bar(x=list(reasons["push"])[::-1], y=names[::-1],
-                                orientation="h", marker_color=colors[::-1]))
-reasonFigure.update_layout(title="Biggest pushes on this risk score (red raises, blue lowers)",
-                           xaxis_title="Push on the risk score (SHAP)", height=380,
-                           margin=dict(l=10, r=10, t=50, b=10))
-st.plotly_chart(reasonFigure, width="stretch")
+biggest = float(reasons["push"].abs().max()) or 1.0
+rowsHtml = ""
 for r in reasons.itertuples():
-    direction = "raises" if r.push > 0 else "lowers"
-    st.write("- **" + friendlyName(r.feature) + "** = " + str(round(float(r.value), 1))
-             + " " + direction + " the risk")
-st.caption("Hours in ICU is the strongest single signal in this model overall. "
-           "It reflects that sepsis tends to appear later in a stay, and is not a bedside measurement.")
+    width = str(round(100 * abs(float(r.push)) / biggest * 0.95, 1)) + "%"
+    label = friendlyName(r.feature) + " = " + niceNumber(r.value)
+    if r.push > 0:
+        track = ("<div class='shapleft'></div><div class='shapright'><div class='barup' style='width:"
+                 + width + "'></div></div>")
+        color, sign = c["up"], "+"
+    else:
+        track = ("<div class='shapleft'><div class='bardown' style='width:" + width
+                 + "'></div></div><div class='shapright'></div>")
+        color, sign = c["down"], "-"
+    rowsHtml += ("<div class='shaprow'><span class='shaplabel'>" + label + "</span><div class='shaptrack'>"
+                 + track + "</div><span class='shapvalue' style='color:" + color + "'>" + sign
+                 + format(abs(float(r.push)), ".2f") + "</span></div>")
+
+raisers = [r for r in reasons.itertuples() if r.push > 0][:4]
+lowerers = [r for r in reasons.itertuples() if r.push <= 0][:3]
+
+
+def boldList(items):
+    return ", ".join("<strong>" + friendlyName(r.feature) + " = " + niceNumber(r.value) + "</strong>"
+                     for r in items)
+
+
+keyHtml = "<ul>"
+if raisers:
+    keyHtml += "<li>" + boldList(raisers) + " are the main signals pushing the score up.</li>"
+if lowerers:
+    keyHtml += "<li>" + boldList(lowerers) + " push the score down a little.</li>"
+keyHtml += ("<li>Hours in ICU is the strongest single signal in this model overall. It reflects that sepsis "
+            "tends to appear later in a stay, and is not a bedside measurement.</li></ul>")
+
+st.markdown(
+    "<div class='card'><div style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;"
+    "margin-bottom:16px'><div><p class='cardtitle'>Why this score?</p><p class='cardsub'>Top 8 SHAP feature "
+    "contributions at Hour " + str(hour) + "</p></div><div class='keylegend'><span style='color:" + c["up"]
+    + "'><span class='swatch' style='background:" + c["up"] + "'></span>Raises risk</span><span style='color:"
+    + c["down"] + "'><span class='swatch' style='background:" + c["down"] + "'></span>Lowers risk</span></div></div>"
+    + rowsHtml + "<div class='keybox'><strong style='font-size:12px'>Key drivers in plain language</strong>"
+    + keyHtml + "</div></div>", unsafe_allow_html=True)
+
+st.write("")
 
 # ---------- how reliable ----------
-with st.expander("How reliable are the levels?"):
+with st.expander("How reliable are the levels?", expanded=False, icon=":material/fact_check:"):
     tierFile = os.path.join(outputsDir, "risktiers.csv")
+    highRate = ""
     if os.path.exists(tierFile):
-        reliability = pd.read_csv(tierFile).rename(columns={
-            "tier": "Level", "hours": "Hours", "shareOfHours": "Share of hours (%)",
-            "sepsisRate": "Sepsis hours inside the level (%)",
-            "sepsisHoursInside": "Share of all sepsis hours (%)"})
-        st.write("Results on the sealed test data:")
-        st.dataframe(reliability, hide_index=True, width="stretch")
-    st.write("Medium catches about 60 percent of sepsis hours on validation data. "
-             "High is the level with the best balance of precision and recall. "
-             "Most High alarms are still false alarms, so this tool can support a clinician, never replace one.")
+        reliability = pd.read_csv(tierFile)
+        body = ""
+        for r in reliability.itertuples():
+            textColor = c[r.tier][0]
+            body += ("<tr><td style='font-weight:700;color:" + textColor + "'>" + str(r.tier)
+                     + "</td><td class='num'>" + format(float(r.shareOfHours), ".1f") + "%</td><td class='num'>"
+                     + format(float(r.sepsisRate), ".2f") + "%</td></tr>")
+            if r.tier == "High":
+                highRate = format(float(r.sepsisRate), ".2f") + "%"
+        st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:0 0 8px 0'>Results on the sealed "
+                    "test data.</p><table class='reltable'><thead><tr><th>Level</th><th>Share of hours</th>"
+                    "<th>Sepsis hours inside the level</th></tr></thead><tbody>" + body + "</tbody></table>",
+                    unsafe_allow_html=True)
+    sentence = "Most High alarms are still false alarms"
+    if highRate:
+        sentence += ": only " + highRate + " of hours in the High level are sepsis hours"
+    st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin-top:12px'>" + sentence
+                + ". Medium catches about 60 percent of sepsis hours on validation data. This tool can support "
+                "a clinician, never replace one.</p>", unsafe_allow_html=True)
+
+# ---------- footer ----------
+st.markdown("<div class='footline'><span>The risk score (0 to 1) is a model ranking score, not a percent "
+            "chance of sepsis.</span><span class='monofont'>" + qualityText + " (sealed test set)</span></div>",
+            unsafe_allow_html=True)
