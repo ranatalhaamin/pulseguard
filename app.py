@@ -245,20 +245,46 @@ st.sidebar.markdown(
     + "</div><div><div class='brandname'>PulseGuard</div><div class='brandsub'>ICU Sepsis Prototype</div></div></div>"
     "<span class='chip'>v1.0</span></div>", unsafe_allow_html=True)
 
-group = st.sidebar.radio("Patient group", ["Developed sepsis", "Did not develop sepsis"])
 everSick = table.groupby("patientId")[target].max()
 stayLengths = table.groupby("patientId").size()
+idLookup = {str(pid).lower(): pid for pid in everSick.index}
+
+searchText = st.sidebar.text_input("Search patient ID", placeholder="e.g. p000203", key="searchPatientId")
+st.sidebar.caption("Only de-identified test set patients can be searched.")
+
+cleanQuery = searchText.strip().lower().replace(" ", "")
+if cleanQuery:
+    if cleanQuery in idLookup:
+        matchedId = idLookup[cleanQuery]
+        matchedGroup = "Developed sepsis" if int(everSick[matchedId]) == 1 else "Did not develop sepsis"
+        if st.session_state.get("lastSearchId") != cleanQuery:
+            st.session_state["lastSearchId"] = cleanQuery
+            st.session_state["patientGroup"] = matchedGroup
+            st.session_state["selectedPatient"] = matchedId
+            st.session_state["hour" + matchedId] = 0
+    else:
+        st.sidebar.warning("Patient not found in the test set (3,051 patients).")
+else:
+    st.session_state["lastSearchId"] = ""
+
+group = st.sidebar.radio("Patient group", ["Developed sepsis", "Did not develop sepsis"], key="patientGroup")
 wanted = 1 if group == "Developed sepsis" else 0
 patientIds = sorted(everSick[everSick == wanted].index)
+if st.session_state.get("selectedPatient") not in patientIds:
+    st.session_state["selectedPatient"] = patientIds[0]
 patientId = st.sidebar.selectbox("Patient ID", patientIds,
-                                 format_func=lambda one: one + " (" + str(int(stayLengths[one])) + "h stay)")
+                                 format_func=lambda one: one + " (" + str(int(stayLengths[one])) + "h stay)",
+                                 key="selectedPatient")
 
 stayAll = table[table["patientId"] == patientId].sort_values("hour").reset_index(drop=True)
 lastHour = len(stayAll) - 1
 sickHours = stayAll.index[stayAll[target] == 1]
 defaultHour = int(sickHours[0]) if len(sickHours) > 0 else lastHour
 if lastHour > 0:
-    hour = st.sidebar.slider("Hour of ICU stay", 0, lastHour, defaultHour, key="hour" + patientId)
+    hourKey = "hour" + patientId
+    if hourKey not in st.session_state:
+        st.session_state[hourKey] = defaultHour
+    hour = st.sidebar.slider("Hour of ICU stay", 0, lastHour, key=hourKey)
 else:
     hour = 0
 st.sidebar.markdown(
@@ -271,6 +297,74 @@ st.sidebar.markdown(
     "<p>20,336 de-identified ICU patients</p><p class='monofont'>Test: " + qualityText + "</p></div>",
     unsafe_allow_html=True)
 
+def readTextValue(table, filterCol, filterText, valueCol, digits=4):
+    try:
+        if filterCol not in table.columns or valueCol not in table.columns:
+            return "not available"
+        match = table[table[filterCol].astype(str).str.contains(filterText, regex=False)]
+        if len(match) == 0:
+            return "not available"
+        val = match[valueCol].iloc[0]
+        if pd.isna(val):
+            return "not available"
+        if digits == 0:
+            return str(int(val))
+        return format(float(val), "." + str(digits) + "f")
+    except Exception:
+        return "not available"
+
+
+def buildReadBeforeUse():
+    timePath = os.path.join(outputsDir, "timecheck.csv")
+    testPath = os.path.join(outputsDir, "testscores.csv")
+    leadPath = os.path.join(outputsDir, "leadtime.csv")
+
+    allPr, noTimePr, onlyTimePr = "not available", "not available", "not available"
+    if os.path.exists(timePath):
+        try:
+            timeTable = pd.read_csv(timePath)
+            allPr = readTextValue(timeTable, "model", "Saved XGBoost", "prAuc", 4)
+            noTimePr = readTextValue(timeTable, "model", "without ICULOS", "prAuc", 4)
+            onlyTimePr = readTextValue(timeTable, "model", "ICULOS alone", "prAuc", 4)
+        except Exception:
+            pass
+
+    testPrec, testRec = "not available", "not available"
+    if os.path.exists(testPath):
+        try:
+            scoreTbl = pd.read_csv(testPath)
+            testPrec = readTextValue(scoreTbl, "model", "XGBoost", "precision", 4)
+            testRec = readTextValue(scoreTbl, "model", "XGBoost", "recall", 4)
+        except Exception:
+            pass
+
+    highBefore, highNever, medBefore, medNever = "not available", "not available", "not available", "not available"
+    if os.path.exists(leadPath):
+        try:
+            leadTbl = pd.read_csv(leadPath)
+            highBefore = readTextValue(leadTbl, "threshold", "High", "alarmedBefore", 0)
+            highNever = readTextValue(leadTbl, "threshold", "High", "neverAlarmed", 0)
+            medBefore = readTextValue(leadTbl, "threshold", "Medium", "alarmedBefore", 0)
+            medNever = readTextValue(leadTbl, "threshold", "Medium", "neverAlarmed", 0)
+        except Exception:
+            pass
+
+    return [
+        "Research prototype on recorded, de-identified data. Not for diagnosis, triage or treatment.",
+        "The score is not a percent chance of sepsis.",
+        "Hours in ICU (ICULOS) strongly affects the score. **Validation** PR-AUC: all features = "
+        + allPr + ", without ICULOS = " + noTimePr + ", ICULOS alone = " + onlyTimePr + ".",
+        "Precision is low: on the sealed **test** set, XGBoost precision = " + testPrec
+        + " and recall = " + testRec + ". Many High and Medium hours are false alarms.",
+        "Lead time on the sealed **test** set: at the High threshold, " + highBefore
+        + " sepsis patients had an alarm before the label and " + highNever
+        + " never did (at Medium: " + medBefore + " before and " + medNever
+        + " never). Early alarms are not all true warnings, and SepsisLabel starts 6 hours before clinical sepsis onset.",
+        "Trained and tested on one dataset (PhysioNet 2019, Training Set A only). It has not been tested on other hospitals.",
+        "Missing readings are filled with the last known value or the training median.",
+    ]
+
+
 # ---------- header ----------
 st.markdown(
     "<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap'>"
@@ -280,6 +374,10 @@ st.markdown(
     "<div class='banner' role='alert'>" + icon("science", "style='font-size:22px'")
     + "<span>Research use only. Not for diagnosis, triage or treatment.</span></div>",
     unsafe_allow_html=True)
+
+st.caption("Please read the limitations before interpreting a score.")
+with st.expander("Read before use", expanded=False, icon=":material/menu_book:"):
+    st.markdown("\n".join("- " + line for line in buildReadBeforeUse()))
 
 # ---------- what if ----------
 stay = stayAll.iloc[: hour + 1].copy()
