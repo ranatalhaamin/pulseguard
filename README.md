@@ -27,6 +27,12 @@ Thresholds chosen on validation data for XGBoost (`models\risktiers.json`: `medi
 | Medium | 19,928 | 16.8 | 3.89 | 27.5 |
 | High | 6,114 | 5.2 | 15.70 | 34.1 |
 
+## Key Findings (from saved CSV outputs)
+
+- **No single winner across all metrics:** On validation (`outputs\validationdetails.csv`), XGBoost leads in ROC-AUC (`0.7632`) and PR-AUC (`0.0940`), while Random Forest leads in F1 (`0.1890` vs `0.1859`) and recall (`0.3114` vs `0.2788`). On the sealed test set (`outputs\testscores.csv`), Random Forest leads in ROC-AUC (`0.7539`), PR-AUC (`0.1184`), and `sepsisPatientsCaught` (`50.2%` vs `42.7%`), while XGBoost leads in F1 (`0.2151` vs `0.2144`) and has the lowest `normalPatientsAlarmed` (`2.7%` vs `7.5%`).
+- **ICULOS dependence (`outputs\timecheck.csv` & `outputs\shapimportance.csv`):** `ICULOS` is the strongest SHAP feature (`0.4891` vs `0.1340` for `Tempmax`). Removing `ICULOS` drops XGBoost validation ROC-AUC from `0.7632` to `0.6931` and PR-AUC from `0.0940` to `0.0543`, while `ICULOS` alone with Logistic Regression reaches `0.6237` ROC-AUC and `0.0826` PR-AUC.
+- **Lead time and false-alarm trade-offs (`outputs\leadtime.csv`):** Out of `293` test sepsis patients, `28` are already labelled `1` at their first recorded hour. Among the remaining `265`, the `High` cut (`0.7601`) alarms early for `106` (median `42.0`h, min `2`h, max `218`h; `49` over `48`h early) with `2.68%` of non-sepsis patients alarmed, while `Medium` (`0.4526`) alarms early for `201` (median `46.0`h, min `1`h, max `264`h; `93` over `48`h early) with `57.51%` of non-sepsis patients alarmed. Early alarms are not all true clinical warnings, and `SepsisLabel` starts 6 hours before clinical sepsis onset.
+
 ---
 
 ## Project Structure
@@ -44,7 +50,10 @@ pulseguard/
 │   ├── train.py            # Phase 4: train Logistic Regression, Random Forest, XGBoost
 │   ├── evaluate.py         # Phase 5: pick validation thresholds and test metrics/plots
 │   ├── risklevels.py       # Phase 6a: Low / Medium / High tier thresholds and table
-│   └── explain.py          # Phase 6b: global and single-patient SHAP explanations
+│   ├── explain.py          # Phase 6b: global and single-patient SHAP explanations
+│   ├── validationreport.py # Phase 10a: full validation metrics and confusion counts
+│   ├── timecheck.py        # Phase 10b: validation ICULOS ablation check
+│   └── leadtime.py         # Phase 10c: test alarm lead time and false-alarm share
 ├── models/
 │   ├── trainmedians.csv
 │   ├── featurecolumns.json
@@ -65,7 +74,10 @@ pulseguard/
 │   ├── shapimportance.csv
 │   ├── shapglobal.png
 │   ├── shapbeeswarm.png
-│   └── shappatient.png
+│   ├── shappatient.png
+│   ├── validationdetails.csv
+│   ├── timecheck.csv
+│   └── leadtime.csv
 ├── report/
 │   ├── outline.md
 │   └── demoscript.md
@@ -89,6 +101,9 @@ python -m src.train
 python -m src.evaluate
 python -m src.risklevels
 python -m src.explain
+python -m src.validationreport
+python -m src.timecheck
+python -m src.leadtime
 streamlit run app.py
 ```
 

@@ -1,0 +1,4 @@
+model,features,rocAuc,prAuc
+Saved XGBoost (all 38 features),38,0.7632,0.094
+XGBoost without ICULOS,37,0.6931,0.0543
+ICULOS alone (Logistic Regression),1,0.6237,0.0826

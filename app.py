@@ -5,7 +5,7 @@ import joblib
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from config import dataProcessed, modelsDir, outputsDir, vitals, windowHours, target
+from config import dataProcessed, limits, modelsDir, outputsDir, target, vitals, windowHours
 from src.explain import getBooster, getShapValues, topReasons
 from src.features import addWindowFeatures
 
@@ -65,6 +65,10 @@ h1, h2, h3, .headfont { font-family: '@headFont@', sans-serif !important; }
   box-shadow: @shadow@; }
 .card { background: @card@; border: 1px solid @border@; border-radius: 12px; padding: 20px;
         box-shadow: @shadow@; height: 100%; box-sizing: border-box; }
+.resultcard { min-height: 156px; display: flex; flex-direction: column; justify-content: space-between; }
+[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stColumn"] > div,
+[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stElementContainer"],
+[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stMarkdown"] { height: 100%; }
 .cardlabel { display: flex; justify-content: space-between; align-items: center;
              font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
              color: @muted@; }
@@ -75,7 +79,7 @@ h1, h2, h3, .headfont { font-family: '@headFont@', sans-serif !important; }
             font-variant-numeric: tabular-nums; color: @text@; margin: 10px 0 4px 0; }
 .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 700; }
 .levelrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 8px 0; }
-.legendrow { display: flex; gap: 16px; font-size: 13px; color: @muted@; flex-wrap: wrap; }
+.legendrow { display: flex; gap: 12px; font-size: 12px; color: @muted@; flex-wrap: wrap; align-items: center; }
 .legendrow .icon { font-size: 15px; }
 
 /* header */
@@ -259,7 +263,8 @@ else:
     hour = 0
 st.sidebar.markdown(
     "<div class='notebox'>" + icon("info") + "<span>Only vital signs recorded up to <strong>Hour "
-    + str(hour) + "</strong> are used for this prediction. The dashboard never looks ahead. Missing readings use the last known value, as in training.</span></div>",
+    + str(hour) + "</strong> are used for this prediction. The dashboard never looks ahead. "
+    "The slider hour counts recorded rows from 0 and can differ from <strong>Hours in ICU</strong> (ICULOS).</span></div>",
     unsafe_allow_html=True)
 st.sidebar.markdown(
     "<div class='sidefoot'><p><strong>PhysioNet/CinC Challenge 2019</strong></p>"
@@ -281,10 +286,19 @@ stay = stayAll.iloc[: hour + 1].copy()
 originalRow = stayAll.iloc[hour]
 with st.expander("What if? Change the latest vitals", expanded=False, icon=":material/tune:"):
     st.caption("Edit the values for the chosen hour and watch the risk change. Earlier hours stay as they are.")
-    boxes = st.columns(len(vitals))
-    for box, vital in zip(boxes, vitals):
-        newValue = box.number_input(vital, value=float(originalRow[vital]),
-                                    key=vital + patientId + str(hour))
+    rowOne = st.columns(4)
+    for box, vital in zip(rowOne, vitals[:4]):
+        low, high = limits[vital]
+        startValue = min(max(float(originalRow[vital]), float(low)), float(high))
+        newValue = box.number_input(vital, min_value=float(low), max_value=float(high),
+                                    value=startValue, format="%.1f", key=vital + patientId + str(hour))
+        stay.loc[stay.index[-1], vital] = newValue
+    rowTwo = st.columns(4)
+    for box, vital in zip(rowTwo, vitals[4:]):
+        low, high = limits[vital]
+        startValue = min(max(float(originalRow[vital]), float(low)), float(high))
+        newValue = box.number_input(vital, min_value=float(low), max_value=float(high),
+                                    value=startValue, format="%.1f", key=vital + patientId + str(hour))
         stay.loc[stay.index[-1], vital] = newValue
 edited = any(float(stay.iloc[-1][vital]) != float(originalRow[vital]) for vital in vitals)
 
@@ -301,29 +315,36 @@ reasons = topReasons(values[0], row.iloc[0], 8)
 mediumText = format(tiers["medium"], ".2f")
 highText = format(tiers["high"], ".2f")
 labelText = "Sepsis" if int(originalRow[target]) == 1 else "No sepsis"
-labelNote = "Dataset label shown for comparison only. The model never sees it."
+if len(sickHours) > 0:
+    firstPosHour = int(stayAll.loc[stayAll[target] == 1, "hour"].iloc[0])
+    labelNote = ("First positive label at hour " + str(firstPosHour)
+                 + ". Dataset label shown for comparison only. The model never sees it.")
+else:
+    labelNote = "Dataset label shown for comparison only. The model never sees it."
 if edited:
     labelNote += " Vitals were edited, so the score is a what if."
 
 first, second, third = st.columns(3)
 first.markdown(
-    "<div class='card'><div class='cardlabel'><span>Risk score (0 to 1)</span>" + icon("analytics")
+    "<div class='card resultcard'><div class='cardlabel'><span>Risk score (0 to 1)</span>" + icon("analytics")
     + "</div><div class='bigscore'>" + format(score, ".3f") + "</div>"
     "<div class='cardnote'>Model ranking score at Hour " + str(hour) + " (not a probability)</div></div>",
     unsafe_allow_html=True)
 second.markdown(
-    "<div class='card'><div class='cardlabel'><span>Risk level</span>" + icon("shield") + "</div>"
+    "<div class='card resultcard'><div class='cardlabel'><span>Risk level</span>" + icon("shield") + "</div>"
     "<div class='levelrow'>" + badge(level) + "<span class='cardnote' style='margin:0'>"
-    + ("Score ≥ " + highText if level == "High" else
+    + ("Score &ge; " + highText if level == "High" else
        "Score " + mediumText + " to " + highText if level == "Medium" else "Score &lt; " + mediumText)
     + "</span></div><div class='legendrow'>"
     "<span style='color:" + c["Low"][2] + "'>" + icon("check_circle") + " <span style='color:" + c["muted"]
     + "'>Low &lt; " + mediumText + "</span></span>"
     "<span style='color:" + c["Medium"][2] + "'>" + icon("warning") + " <span style='color:" + c["muted"]
-    + "'>Medium " + mediumText + " to " + highText + "</span></span></div></div>",
+    + "'>Med " + mediumText + "–" + highText + "</span></span>"
+    "<span style='color:" + c["High"][2] + "'>" + icon("error") + " <span style='color:" + c["muted"]
+    + "'>High &ge; " + highText + "</span></span></div></div>",
     unsafe_allow_html=True)
 third.markdown(
-    "<div class='card'><div class='cardlabel'><span>Dataset label at this hour</span>" + icon("dataset")
+    "<div class='card resultcard'><div class='cardlabel'><span>Dataset label at this hour</span>" + icon("dataset")
     + "</div><div class='levelrow'><span class='pill' style='padding:6px 12px;background:" + c["pill"]
     + ";color:" + c["pillText"] + "'>" + icon("fact_check") + labelText + "</span></div>"
     "<div class='cardnote'>" + labelNote + "</div></div>", unsafe_allow_html=True)
@@ -361,11 +382,15 @@ with rightChart.container(border=True):
                                      name=vitalChoice, line=dict(color=c["line"], width=2.5),
                                      marker=dict(size=5)))
     vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice + "mean"]), mode="lines",
-                                     name=str(windowHours) + "h average",
+                                     name=str(windowHours) + "h avg",
                                      line=dict(color=c["muted"], dash="dot", width=2)))
     vitalFigure.update_layout(**chartLayout(330))
-    vitalFigure.update_layout(margin=dict(l=44, r=20, t=30, b=36))
+    vitalFigure.update_layout(
+        margin=dict(l=44, r=24, t=48, b=36),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0))
     st.plotly_chart(vitalFigure, width="stretch", config=chartConfig)
+    st.caption("Missing readings use the last known value. At the start of a stay they use the "
+               "training median, so early jumps may not be real.")
 
 st.write("")
 
@@ -388,7 +413,7 @@ for r in reasons.itertuples():
                  + format(abs(float(r.push)), ".2f") + "</span></div>")
 
 raisers = [r for r in reasons.itertuples() if r.push > 0][:4]
-lowerers = [r for r in reasons.itertuples() if r.push <= 0][:3]
+lowerers = [r for r in reasons.itertuples() if r.push < 0][:3]
 
 
 def boldList(items):
@@ -397,10 +422,18 @@ def boldList(items):
 
 
 keyHtml = "<ul>"
-if raisers:
+if len(raisers) == 1:
+    keyHtml += "<li>" + boldList(raisers) + " is the main signal pushing the score up.</li>"
+elif len(raisers) > 1:
     keyHtml += "<li>" + boldList(raisers) + " are the main signals pushing the score up.</li>"
-if lowerers:
-    keyHtml += "<li>" + boldList(lowerers) + " push the score down a little.</li>"
+else:
+    keyHtml += "<li>No top signals push the score up at this hour.</li>"
+if len(lowerers) == 1:
+    keyHtml += "<li>" + boldList(lowerers) + " pushes the score down.</li>"
+elif len(lowerers) > 1:
+    keyHtml += "<li>" + boldList(lowerers) + " push the score down.</li>"
+else:
+    keyHtml += "<li>No top signals push the score down at this hour.</li>"
 keyHtml += ("<li>Hours in ICU is the strongest single signal in this model overall. It reflects that sepsis "
             "tends to appear later in a stay, and is not a bedside measurement.</li></ul>")
 
@@ -439,6 +472,122 @@ with st.expander("How reliable are the levels?", expanded=False, icon=":material
     st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin-top:12px'>" + sentence
                 + ". Medium catches about 60 percent of sepsis hours on validation data. This tool can support "
                 "a clinician, never replace one.</p>", unsafe_allow_html=True)
+
+st.write("")
+
+# ---------- model performance ----------
+def htmlTable(titleText, noteText, headers, rowsHtml):
+    headHtml = "".join("<th>" + h + "</th>" for h in headers)
+    return ("<p style='font-size:14px;font-weight:600;color:" + c["text"] + ";margin:14px 0 2px 0'>"
+            + titleText + "</p><p style='font-size:13px;color:" + c["muted"] + ";margin:0 0 8px 0'>"
+            + noteText + "</p><div style='overflow-x:auto'><table class='reltable'><thead><tr>"
+            + headHtml + "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>")
+
+
+with st.expander("Model performance", expanded=False, icon=":material/monitoring:"):
+    valFile = os.path.join(outputsDir, "validationdetails.csv")
+    if os.path.exists(valFile):
+        valTable = pd.read_csv(valFile)
+        valRows = ""
+        for r in valTable.itertuples():
+            valRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
+                        + format(float(r.alarmLevel), ".3f") + "</td><td class='num'>"
+                        + format(float(r.accuracy), ".4f") + "</td><td class='num'>"
+                        + format(float(r.precision), ".4f") + "</td><td class='num'>"
+                        + format(float(r.recall), ".4f") + "</td><td class='num'>"
+                        + format(float(r.f1), ".4f") + "</td><td class='num'>"
+                        + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
+                        + format(float(r.prAuc), ".4f") + "</td><td class='num'>"
+                        + format(int(r.tn), ",") + " / " + format(int(r.fp), ",") + " / "
+                        + format(int(r.fn), ",") + " / " + format(int(r.tp), ",") + "</td></tr>")
+        st.markdown(htmlTable(
+            "Validation results — 3 models (threshold tuning split)",
+            "Validation set (3,050 patients, 117,473 hours). Alarm levels were chosen on this split only.",
+            ["Model", "Alarm cut", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "TN / FP / FN / TP"],
+            valRows), unsafe_allow_html=True)
+
+    timeFile = os.path.join(outputsDir, "timecheck.csv")
+    if os.path.exists(timeFile):
+        timeTable = pd.read_csv(timeFile)
+        timeRows = ""
+        for r in timeTable.itertuples():
+            timeRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
+                         + str(int(r.features)) + "</td><td class='num'>"
+                         + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
+                         + format(float(r.prAuc), ".4f") + "</td></tr>")
+        st.markdown(htmlTable(
+            "Validation results — ICULOS check (validation split only)",
+            "Compares the saved XGBoost against a temporary XGBoost without ICULOS and a simple ICULOS-only model on validation data.",
+            ["Model", "Features", "ROC-AUC", "PR-AUC"],
+            timeRows), unsafe_allow_html=True)
+
+    testPerfFile = os.path.join(outputsDir, "testscores.csv")
+    if os.path.exists(testPerfFile):
+        testPerfTable = pd.read_csv(testPerfFile)
+        testRows = ""
+        for r in testPerfTable.itertuples():
+            testRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
+                         + format(float(r.alarmLevel), ".3f") + "</td><td class='num'>"
+                         + format(float(r.accuracy), ".4f") + "</td><td class='num'>"
+                         + format(float(r.precision), ".4f") + "</td><td class='num'>"
+                         + format(float(r.recall), ".4f") + "</td><td class='num'>"
+                         + format(float(r.f1), ".4f") + "</td><td class='num'>"
+                         + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
+                         + format(float(r.prAuc), ".4f") + "</td><td class='num'>"
+                         + format(float(r.sepsisPatientsCaught) * 100, ".1f") + "%</td><td class='num'>"
+                         + format(float(r.normalPatientsAlarmed) * 100, ".1f") + "%</td></tr>")
+        st.markdown(htmlTable(
+            "Test results — 3 models (sealed test set)",
+            "Sealed test set (3,051 patients, 118,675 hours). Thresholds from validation were applied unchanged.",
+            ["Model", "Alarm cut", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "Sepsis caught", "Normal alarmed"],
+            testRows), unsafe_allow_html=True)
+
+    leadFile = os.path.join(outputsDir, "leadtime.csv")
+    if os.path.exists(leadFile):
+        leadTable = pd.read_csv(leadFile)
+        leadRows = ""
+        for r in leadTable.itertuples():
+            textColor = c[r.threshold][0]
+            leadRows += ("<tr><td style='font-weight:700;color:" + textColor + "'>" + str(r.threshold)
+                         + "</td><td class='num'>" + format(float(r.cut), ".4f") + "</td><td class='num'>"
+                         + str(int(r.labelledAtStart)) + "</td><td class='num'>"
+                         + str(int(r.alarmedBefore)) + "</td><td class='num'>"
+                         + str(int(r.alarmedAtOrAfter)) + "</td><td class='num'>"
+                         + str(int(r.neverAlarmed)) + "</td><td class='num'>"
+                         + str(round(float(r.medianWarning), 1)) + "h (" + str(int(r.minWarning))
+                         + "–" + str(int(r.maxWarning)) + "h)</td><td class='num'>"
+                         + str(int(r.over48HoursEarly)) + "</td><td class='num'>"
+                         + format(float(r.normalPatientsAlarmedShare) * 100, ".2f") + "%</td></tr>")
+        st.markdown(htmlTable(
+            "Test results — Alarm lead time for sepsis patients (XGBoost, sealed test set)",
+            "Out of 293 test sepsis patients, those already labelled 1 at their first hour are counted separately; timing covers the remaining 265 patients.",
+            ["Level", "Cut", "At start", "Early", "At/after", "Never", "Early median (min–max)", "Over 48h early", "Normal alarmed"],
+            leadRows), unsafe_allow_html=True)
+        st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:8px 0 6px 0'>"
+                    "Note: Early alarms are not all true warnings (some occur over 48 hours early or on non-sepsis stays), "
+                    "and SepsisLabel starts 6 hours before clinical sepsis onset.</p>", unsafe_allow_html=True)
+
+    st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:6px 0 16px 0'>"
+                "Accuracy is misleading here. Always predicting no sepsis would score about 97.9% on validation and 97.6% on test.</p>",
+                unsafe_allow_html=True)
+
+    st.markdown("<p style='font-size:14px;font-weight:600;color:" + c["text"] + ";margin:16px 0 8px 0'>"
+                "Test results — Evaluation curves and global SHAP importance</p>", unsafe_allow_html=True)
+    leftPlot, rightPlot = st.columns(2)
+    rocPath = os.path.join(outputsDir, "roccurves.png")
+    if os.path.exists(rocPath):
+        leftPlot.image(rocPath, caption="ROC curves on sealed test data", width="stretch", alt="ROC curves on test data")
+    prPath = os.path.join(outputsDir, "prcurves.png")
+    if os.path.exists(prPath):
+        rightPlot.image(prPath, caption="Precision-recall curves on sealed test data", width="stretch", alt="Precision recall curves on test data")
+
+    matrixPath = os.path.join(outputsDir, "confusionmatrices.png")
+    if os.path.exists(matrixPath):
+        st.image(matrixPath, caption="Hourly confusion matrices on sealed test data", width="stretch", alt="Confusion matrices on test data")
+
+    shapPath = os.path.join(outputsDir, "shapglobal.png")
+    if os.path.exists(shapPath):
+        st.image(shapPath, caption="Global SHAP importance (3,000 test hours)", width="stretch", alt="Global SHAP feature importance")
 
 # ---------- footer ----------
 st.markdown("<div class='footline'><span>The risk score (0 to 1) is a model ranking score, not a percent "
