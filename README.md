@@ -53,7 +53,12 @@ pulseguard/
 │   ├── explain.py          # Phase 6b: global and single-patient SHAP explanations
 │   ├── validationreport.py # Phase 10a: full validation metrics and confusion counts
 │   ├── timecheck.py        # Phase 10b: validation ICULOS ablation check
-│   └── leadtime.py         # Phase 10c: test alarm lead time and false-alarm share
+│   ├── leadtime.py         # Phase 10c: test alarm lead time and false-alarm share
+│   └── newrecord.py        # Phase 11: validate, prepare, and score custom records
+├── samples/
+│   └── samplerecord.csv    # 12-hour sample ICU CSV template
+├── tests/
+│   └── testnewrecord.py    # Unit tests and parity check for custom records
 ├── models/
 │   ├── trainmedians.csv
 │   ├── featurecolumns.json
@@ -106,6 +111,35 @@ python -m src.timecheck
 python -m src.leadtime
 streamlit run app.py
 ```
+
+---
+
+## Using Your Own Record
+
+The dashboard supports three input modes at the top of the page: **Test patient** (sealed test-set replay), **Upload CSV**, and **Manual entry** (interactive hourly table with a starter stay and a **Score** button). All uploaded or entered rows stay in memory only and are never saved to disk or logged.
+
+### Required CSV Columns and Rules
+
+Download a ready-to-edit 12-hour template directly inside **Upload CSV** mode (**Download template**, backed by `samples\samplerecord.csv`). Files must be `.csv`, `2 MB` or smaller, contain `1` to `336` rows, and use these exact 10 columns:
+
+- `ICULOS`: whole number `>= 1` increasing by `1` each row (hours since ICU admission)
+- `Age`: constant across all rows (`14` to `100`)
+- `Gender`: constant across all rows (`0` or `1`)
+- Vital signs (numeric or blank; physiological limits from `config.py`): `HR` (`20–250`), `O2Sat` (`50–100`), `Temp` (`30–43`), `SBP` (`40–300`), `MAP` (`20–200`), `DBP` (`20–200`), `Resp` (`4–70`)
+
+Blank vital values are filled using forward-fill (`ffill`) per stay, then the saved training medians (`models\trainmedians.csv`).
+
+### Running Custom-Record Tests
+
+```powershell
+python -m unittest tests/testnewrecord.py -v
+```
+
+### Custom-Record Limitations
+
+- **No true sepsis labels:** Custom CSVs and manual entries have no `SepsisLabel`, so **True sepsis label**, label-based **Accuracy / alert outcome** sections, and the **First positive label** chart marker are hidden or shown as `Not available`.
+- **Short stays (< 6 hours):** Records with fewer than 6 rows are allowed, but the 6-hour rolling window features have limited history.
+- **Length-of-stay sensitivity & research-only use:** Because `ICULOS` is the model's strongest feature, treat early-stay alerts with extra caution. Scores are uncalibrated ranking signals for academic research only, not clinical decisions.
 
 ---
 
