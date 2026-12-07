@@ -453,21 +453,77 @@ st.write("")
 hours = list(featureTable["hour"])
 leftChart, rightChart = st.columns(2)
 
+def firstHourAt(hours, scores, cut):
+    for h, s in zip(hours, scores):
+        if float(s) >= cut:
+            return int(h)
+    return None
+
+
+def buildChartBanner(firstHighHour, firstLabelHour, labelVisible):
+    if firstLabelHour == 0:
+        if firstHighHour is not None:
+            return ("First High alarm at hour " + str(firstHighHour)
+                    + ". This patient was already positive at the first recorded hour (hour 0).")
+        return "No High alarm up to this hour. This patient was already positive at the first recorded hour (hour 0)."
+
+    if labelVisible and firstLabelHour is not None:
+        if firstHighHour is not None:
+            if firstHighHour < firstLabelHour:
+                diff = firstLabelHour - firstHighHour
+                unit = "hour" if diff == 1 else "hours"
+                return ("First High alarm at hour " + str(firstHighHour) + ", first positive label at hour "
+                        + str(firstLabelHour) + ", " + str(diff) + " " + unit + " earlier.")
+            return ("First High alarm at hour " + str(firstHighHour)
+                    + ", at or after first positive label at hour " + str(firstLabelHour) + ".")
+        return "No High alarm up to this hour. First positive label at hour " + str(firstLabelHour) + "."
+
+    if firstHighHour is not None:
+        return "First High alarm at hour " + str(firstHighHour) + "."
+    return "No High alarm up to this hour."
+
+
 with leftChart.container(border=True):
     st.markdown("<p class='cardtitle'>Risk score over the stay</p><p class='cardsub'>Hours "
                 + str(hours[0]) + " to " + str(hours[-1]) + " · Thresholds at " + mediumText
                 + " (Medium) and " + highText + " (High)</p>", unsafe_allow_html=True)
+    firstMedHour = firstHourAt(hours, scores, tiers["medium"])
+    firstHighHour = firstHourAt(hours, scores, tiers["high"])
+    firstLabelHour = int(stayAll.loc[stayAll[target] == 1, "hour"].iloc[0]) if len(sickHours) > 0 else None
+    labelVisible = (firstLabelHour is not None) and (firstLabelHour <= hour)
+
     riskFigure = go.Figure()
     riskFigure.add_trace(go.Scatter(x=hours, y=list(scores), mode="lines+markers", name="Risk score",
-                                    line=dict(color=c["line"], width=2.5), marker=dict(size=5),
-                                    hovertemplate="%{y:.3f}"))
+                                    showlegend=False, line=dict(color=c["line"], width=2.5),
+                                    marker=dict(size=5), hovertemplate="%{y:.3f}"))
     riskFigure.add_hline(y=tiers["medium"], line_dash="dash", line_color=c["Medium"][2],
                          annotation_text="Medium " + mediumText, annotation_position="right")
     riskFigure.add_hline(y=tiers["high"], line_dash="dash", line_color=c["High"][2],
                          annotation_text="High " + highText, annotation_position="right")
-    riskFigure.update_layout(**chartLayout(330), showlegend=False)
+
+    if firstMedHour is not None:
+        riskFigure.add_trace(go.Scatter(
+            x=[firstMedHour, firstMedHour], y=[0, 1], mode="lines", name="First Medium",
+            line=dict(color=c["Medium"][2], width=1.5, dash="dot"), hoverinfo="skip"))
+    if firstHighHour is not None:
+        riskFigure.add_trace(go.Scatter(
+            x=[firstHighHour, firstHighHour], y=[0, 1], mode="lines", name="First High",
+            line=dict(color=c["High"][2], width=2, dash="solid"), hoverinfo="skip"))
+    if labelVisible and firstLabelHour > 0:
+        riskFigure.add_trace(go.Scatter(
+            x=[firstLabelHour, firstLabelHour], y=[0, 1], mode="lines", name="First positive label",
+            line=dict(color=c["text"], width=2, dash="dash"), hoverinfo="skip"))
+
+    riskFigure.update_layout(**chartLayout(330))
+    riskFigure.update_layout(
+        showlegend=True,
+        margin=dict(l=44, r=96, t=54, b=36),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=12)))
     riskFigure.update_yaxes(range=[0, 1], title=dict(text="Risk score", font=dict(color=c["muted"])))
     st.plotly_chart(riskFigure, width="stretch", config=chartConfig)
+    st.info(buildChartBanner(firstHighHour, firstLabelHour, labelVisible))
+    st.caption("Selected test set example, not typical performance. Early alarms are not all true warnings. "
+               "SepsisLabel starts 6 hours before clinical onset.")
 
 with rightChart.container(border=True):
     titleBox, pickBox = st.columns([3, 2])
