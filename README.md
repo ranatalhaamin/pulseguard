@@ -54,11 +54,15 @@ pulseguard/
 │   ├── validationreport.py # Phase 10a: full validation metrics and confusion counts
 │   ├── timecheck.py        # Phase 10b: validation ICULOS ablation check
 │   ├── leadtime.py         # Phase 10c: test alarm lead time and false-alarm share
-│   └── newrecord.py        # Phase 11: validate, prepare, and score custom records
+│   ├── newrecord.py        # Phase 11: validate, prepare, and score custom records
+│   ├── uistyle.py          # Stitch design tokens, dual theme CSS variables, and layout styles
+│   ├── uiparts.py          # Reusable Stitch HTML cards, badges, banners, tables, and SHAP markup
+│   └── uicharts.py         # Stitch-styled Plotly risk/vital charts and custom legends
 ├── samples/
 │   └── samplerecord.csv    # 12-hour sample ICU CSV template
 ├── tests/
-│   └── testnewrecord.py    # Unit tests and parity check for custom records
+│   ├── testnewrecord.py    # Unit tests and parity check for custom records
+│   └── testmodes.py        # Three-mode Streamlit AppTest integration suite
 ├── models/
 │   ├── trainmedians.csv
 │   ├── featurecolumns.json
@@ -85,7 +89,8 @@ pulseguard/
 │   └── leadtime.csv
 ├── report/
 │   ├── outline.md
-│   └── demoscript.md
+│   ├── demoscript.md
+│   └── screenshots/        # 1440px light/dark visual captures and Stitch comparisons
 └── survey/
     └── questions.md
 ```
@@ -140,6 +145,16 @@ python -m unittest tests/testnewrecord.py -v
 - **No true sepsis labels:** Custom CSVs and manual entries have no `SepsisLabel`, so **True sepsis label**, label-based **Accuracy / alert outcome** sections, and the **First positive label** chart marker are hidden or shown as `Not available`.
 - **Short stays (< 6 hours):** Records with fewer than 6 rows are allowed, but the 6-hour rolling window features have limited history.
 - **Length-of-stay sensitivity & research-only use:** Because `ICULOS` is the model's strongest feature, treat early-stay alerts with extra caution. Scores are uncalibrated ranking signals for academic research only, not clinical decisions.
+
+---
+
+## Design
+
+The Streamlit interface is styled after the Stitch clinical specification in `design\` (`designsystem.md` plus light and dark screens for **Test patient**, **Upload CSV**, and **Manual entry**):
+
+- **Dual Light & Dark Themes:** Configured natively for Streamlit (`[theme.light]` and `[theme.dark]` in `.streamlit\config.toml`, using `Inter` and `JetBrains Mono` with `8px` widget radius) and paired with theme-matched CSS variables detected via `st.context.theme.type` (with `?embed_options=light_theme` and `?embed_options=dark_theme` support).
+- **UI Architecture:** CSS tokens and widget selectors live in `src\uistyle.py`, HTML cards/badges/banners/tables/SHAP bars live in `src\uiparts.py`, and Plotly chart styling (`theme=None`, dashed tier cuts, visible event markers, and tooltips) lives in `src\uicharts.py`.
+- **Visual Verification:** `1440px` light and dark captures alongside Stitch reference comparisons are saved under `report\screenshots\`.
 
 ---
 

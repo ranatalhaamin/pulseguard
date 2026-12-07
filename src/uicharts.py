@@ -222,7 +222,7 @@ def buildRiskChart(hours, scores, tiers, currentLevel, firstMedHour, firstHighHo
             font=dict(family="Inter, sans-serif", size=11, color=evColor),
         )
 
-    maxTier = max((t for _, t in placedPositions), default=0)
+    maxTier = max((tierVal for unusedHour, tierVal in placedPositions), default=0)
     topMargin = 32 + maxTier * 20
     layout = baseChartLayout(tokens, isDark, xRange, tickVals, tickText, 232, dict(l=42, r=12, t=topMargin, b=28))
     fig.update_layout(**layout)

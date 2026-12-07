@@ -1079,10 +1079,20 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
 }}
 
 /* Compact vital selectbox aligned flush right inside chart header */
+.st-key-vitalChartCard > [data-testid="stLayoutWrapper"] {{
+  width: 100% !important;
+}}
+
 .st-key-vitalChartCard [data-testid="stHorizontalBlock"] {{
+  display: flex !important;
+  flex-wrap: nowrap !important;
   justify-content: space-between !important;
   align-items: center !important;
   width: 100% !important;
+}}
+
+.st-key-vitalChartCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:first-child {{
+  flex: 1 1 auto !important;
 }}
 
 .st-key-vitalChartCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:last-child {{
@@ -1315,6 +1325,192 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
 .driverHighlight {{
   font-weight: 600;
   color: var(--textColor);
+}}
+
+/* Stage D: Upload CSV and Manual entry cards */
+.st-key-uploadCsvCard[data-testid="stVerticalBlock"],
+.st-key-manualEntryCard[data-testid="stVerticalBlock"] {{
+  background-color: var(--cardColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 12px !important;
+  padding: 24px !important;
+  box-shadow: var(--cardShadow) !important;
+  box-sizing: border-box !important;
+  gap: 16px !important;
+}}
+
+.st-key-uploadCsvCard > [data-testid="stLayoutWrapper"],
+.st-key-manualEntryCard > [data-testid="stLayoutWrapper"] {{
+  width: 100% !important;
+}}
+
+.st-key-uploadCsvCard [data-testid="stHorizontalBlock"],
+.st-key-manualEntryCard [data-testid="stHorizontalBlock"] {{
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 16px !important;
+  width: 100% !important;
+}}
+
+.st-key-uploadCsvCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:first-child,
+.st-key-manualEntryCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:first-child {{
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+}}
+
+.st-key-uploadCsvCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:last-child,
+.st-key-manualEntryCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:last-child {{
+  width: auto !important;
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+}}
+
+.cardHeaderCopy {{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+
+.monoColsList {{
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--textColor);
+}}
+
+/* Download template secondary button */
+.st-key-downloadTemplate button {{
+  background-color: var(--cardColor) !important;
+  color: var(--textColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 8px !important;
+  padding: 8px 16px !important;
+  min-height: 38px !important;
+  height: auto !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease-out !important;
+}}
+
+.st-key-downloadTemplate button:hover {{
+  background-color: var(--subtleColor) !important;
+  border-color: var(--borderColor) !important;
+  color: var(--textColor) !important;
+}}
+
+.st-key-downloadTemplate button p {{
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 500 !important;
+  color: var(--textColor) !important;
+}}
+
+/* Upload CSV dashed dropzone */
+.st-key-csvUpload [data-testid="stFileUploaderDropzone"] {{
+  position: relative !important;
+  background-color: var(--subtleColor) !important;
+  border: 2px dashed var(--borderColor) !important;
+  border-radius: 12px !important;
+  padding: 32px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  text-align: center !important;
+  cursor: pointer !important;
+  transition: border-color 120ms ease-out !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzone"]:hover {{
+  border-color: var(--primaryColor) !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzone"] > span {{
+  display: none !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzone"]::before {{
+  content: "upload_file";
+  font-family: 'Material Symbols Outlined';
+  font-size: 32px;
+  line-height: 1;
+  color: var(--primaryColor);
+  display: block;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzoneInstructions"] {{
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzoneInstructions"] > div {{
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzoneInstructions"] > div > span {{
+  display: none !important;
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzoneInstructions"] > div::before {{
+  content: "Drag and drop file here, or click to browse";
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--textColor);
+}}
+
+.st-key-csvUpload [data-testid="stFileUploaderDropzoneInstructions"] > div::after {{
+  content: "Max 2 MB, CSV only";
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--mutedColor);
+}}
+
+/* Manual entry Score primary button and editor frame */
+.st-key-scoreButton button {{
+  background-color: var(--primaryColor) !important;
+  color: var(--onPrimaryColor) !important;
+  border: 1px solid var(--primaryColor) !important;
+  border-radius: 8px !important;
+  padding: 8px 24px !important;
+  min-height: 38px !important;
+  height: auto !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease-out !important;
+}}
+
+.st-key-scoreButton button:hover {{
+  background-color: var(--primaryDarkColor) !important;
+  border-color: var(--primaryDarkColor) !important;
+  color: var(--onPrimaryColor) !important;
+}}
+
+.st-key-scoreButton button p {{
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 500 !important;
+  color: var(--onPrimaryColor) !important;
+}}
+
+.st-key-manualEditor [data-testid="stDataFrame"] {{
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background-color: var(--cardColor) !important;
 }}
 </style>"""
     return css

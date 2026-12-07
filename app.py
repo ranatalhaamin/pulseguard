@@ -683,8 +683,6 @@ elif modeChoice == "Upload CSV":
     sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, 0))
     statusPillSlot.html(buildStatusPill("Custom CSV · Upload"))
     renderHeader()
-    st.caption("Required columns: ICULOS, Age, Gender (0 female, 1 male), HR, O2Sat, Temp, SBP, MAP, DBP, Resp. "
-               "1 to 336 rows, maximum 2 MB. Uploaded data stays in memory only.")
 
     templatePath = os.path.join(baseDir, "samples", "samplerecord.csv")
     if os.path.exists(templatePath):
@@ -693,16 +691,37 @@ elif modeChoice == "Upload CSV":
     else:
         templateBytes = makesample().to_csv(index=False).encode("utf-8")
 
-    st.download_button(
-        "Download template",
-        data=templateBytes,
-        file_name="samplerecord.csv",
-        mime="text/csv",
-        icon=":material/download:",
-        key="downloadTemplate",
-    )
+    with st.container(key="uploadCsvCard"):
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="distribute",
+            vertical_alignment="center",
+            width="stretch",
+        ):
+            st.html(
+                "<div class='cardHeaderCopy'>"
+                "<h2 class='chartTitle'>Upload patient stay CSV</h2>"
+                "<p class='cardHelper'>Required columns: "
+                "<span class='monoColsList'>HR, O2Sat, Temp, SBP, MAP, DBP, Resp, Age, Gender, ICULOS</span></p>"
+                "<p class='cardHelper'>1 to 336 rows, maximum 2 MB. Gender is 0 female or 1 male. "
+                "Uploaded data stays in memory only.</p>"
+                "</div>"
+            )
+            st.download_button(
+                "Download template",
+                data=templateBytes,
+                file_name="samplerecord.csv",
+                mime="text/csv",
+                icon=":material/download:",
+                key="downloadTemplate",
+            )
+        uploadedFile = st.file_uploader(
+            "Upload patient CSV (max 2 MB)",
+            type=["csv"],
+            label_visibility="collapsed",
+            key="csvUpload",
+        )
 
-    uploadedFile = st.file_uploader("Upload patient CSV (max 2 MB)", type=["csv"], key="csvUpload")
     if uploadedFile is not None:
         if uploadedFile.size > 2 * 1024 * 1024:
             st.html(buildErrorBanner("File is larger than 2 MB", "Please upload a CSV file under 2 MB."))
@@ -725,7 +744,7 @@ elif modeChoice == "Upload CSV":
                         recordErrors,
                     ))
                 else:
-                    _, fillInfo = preparerecord(cleanTable)
+                    ignoredStay, fillInfo = preparerecord(cleanTable)
                     statusPillSlot.html(buildStatusPill("Custom CSV · " + str(len(cleanTable)) + " rows"))
                     renderCustomResults(
                         cleanTable, recordWarnings, fillInfo, "Uploaded CSV",
@@ -739,19 +758,34 @@ elif modeChoice == "Upload CSV":
 else:
     sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, 0))
     renderHeader()
-    st.caption("Edit or add hourly rows below (1 to 336 rows). ICULOS must be whole numbers rising by 1 each row; "
-               "Age (14–100) and Gender (0 female, 1 male) must stay the same on every row.")
 
-    manualStarter = makeManualStarter()
-    editedTable = st.data_editor(
-        manualStarter,
-        num_rows="dynamic",
-        width="stretch",
-        key="manualEditor",
-    )
+    with st.container(key="manualEntryCard"):
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="distribute",
+            vertical_alignment="center",
+            width="stretch",
+        ):
+            st.html(
+                "<div class='cardHeaderCopy'>"
+                "<h2 class='chartTitle'>Manual hourly vital signs</h2>"
+                "<p class='cardHelper'>Edit any cell below, then select Score to evaluate risk and SHAP attributions.</p>"
+                "</div>"
+            )
+            scoreClicked = st.button("Score", type="primary", key="scoreButton")
+
+        manualStarter = makeManualStarter()
+        columnFormatting = {col: st.column_config.NumberColumn(col) for col in manualStarter.columns}
+        editedTable = st.data_editor(
+            manualStarter,
+            num_rows="dynamic",
+            width="stretch",
+            column_config=columnFormatting,
+            key="manualEditor",
+        )
     statusPillSlot.html(buildStatusPill("Custom entry · " + str(len(editedTable)) + " rows"))
 
-    if st.button("Score", type="primary", icon=":material/play_arrow:", key="scoreButton"):
+    if scoreClicked:
         cleanTable, recordErrors, recordWarnings = checkrecord(editedTable)
         if recordErrors:
             st.session_state.pop("manualScored", None)
@@ -761,7 +795,7 @@ else:
                 recordErrors,
             ))
         else:
-            _, fillInfo = preparerecord(cleanTable)
+            ignoredStay, fillInfo = preparerecord(cleanTable)
             st.session_state["manualScored"] = {
                 "clean": cleanTable,
                 "warnings": recordWarnings,
