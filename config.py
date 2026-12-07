@@ -1,11 +1,13 @@
 # config.py - one place for all settings
-import os
+from pathlib import Path
 
-baseDir = os.path.dirname(os.path.abspath(__file__))
-dataRaw = os.path.join(baseDir, "data", "raw")
-dataProcessed = os.path.join(baseDir, "data", "processed")
-modelsDir = os.path.join(baseDir, "models")
-outputsDir = os.path.join(baseDir, "outputs")
+# Resolve repository root from this file so paths work on both Windows and Linux
+basePath = Path(__file__).resolve().parent
+baseDir = str(basePath)
+dataRaw = str(basePath / "data" / "raw")
+dataProcessed = str(basePath / "data" / "processed")
+modelsDir = str(basePath / "models")
+outputsDir = str(basePath / "outputs")
 
 seed = 42
 trainFraction = 0.70
@@ -20,5 +22,9 @@ limits = {"HR": (20, 250), "O2Sat": (50, 100), "Temp": (30, 43),
 
 windowHours = 6
 
+# Create runtime directories safely on startup without failing on read-only hosts
 for folder in (dataRaw, dataProcessed, modelsDir, outputsDir):
-    os.makedirs(folder, exist_ok=True)
+    try:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass

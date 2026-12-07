@@ -2,7 +2,7 @@
 import csv
 import io
 import json
-import os
+from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
@@ -53,14 +53,16 @@ isDark = themeMode == "dark"
 
 @st.cache_resource
 def loadEverything():
-    with open(os.path.join(modelsDir, "featurecolumns.json")) as file:
+    modelsPath = Path(modelsDir)
+    processedPath = Path(dataProcessed)
+    with open(modelsPath / "featurecolumns.json", encoding="utf-8") as file:
         featureNames = json.load(file)
-    with open(os.path.join(modelsDir, "risktiers.json")) as file:
+    with open(modelsPath / "risktiers.json", encoding="utf-8") as file:
         tiers = json.load(file)
-    medians = pd.read_csv(os.path.join(modelsDir, "trainmedians.csv"), index_col=0).iloc[:, 0]
-    model = joblib.load(os.path.join(modelsDir, "boostmodel.joblib"))
+    medians = pd.read_csv(modelsPath / "trainmedians.csv", index_col=0).iloc[:, 0]
+    model = joblib.load(modelsPath / "boostmodel.joblib")
     booster = getBooster(model)
-    table = pd.read_parquet(os.path.join(dataProcessed, "test.parquet"))
+    table = pd.read_parquet(processedPath / "test.parquet")
     return model, booster, featureNames, tiers, medians, table
 
 
@@ -90,12 +92,13 @@ def readTextValue(table, filterCol, filterText, valueCol, digits=4):
 
 
 def buildReadBeforeUse():
-    timePath = os.path.join(outputsDir, "timecheck.csv")
-    testPath = os.path.join(outputsDir, "testscores.csv")
-    leadPath = os.path.join(outputsDir, "leadtime.csv")
+    outputsPath = Path(outputsDir)
+    timePath = outputsPath / "timecheck.csv"
+    testPath = outputsPath / "testscores.csv"
+    leadPath = outputsPath / "leadtime.csv"
 
     allPr, noTimePr, onlyTimePr = "not available", "not available", "not available"
-    if os.path.exists(timePath):
+    if timePath.exists():
         try:
             timeTable = pd.read_csv(timePath)
             allPr = readTextValue(timeTable, "model", "Saved XGBoost", "prAuc", 4)
@@ -105,7 +108,7 @@ def buildReadBeforeUse():
             pass
 
     testPrec, testRec = "not available", "not available"
-    if os.path.exists(testPath):
+    if testPath.exists():
         try:
             scoreTbl = pd.read_csv(testPath)
             testPrec = readTextValue(scoreTbl, "model", "XGBoost", "precision", 4)
@@ -114,7 +117,7 @@ def buildReadBeforeUse():
             pass
 
     highBefore, highNever, medBefore, medNever = "not available", "not available", "not available", "not available"
-    if os.path.exists(leadPath):
+    if leadPath.exists():
         try:
             leadTbl = pd.read_csv(leadPath)
             highBefore = readTextValue(leadTbl, "threshold", "High", "alarmedBefore", 0)
@@ -367,9 +370,9 @@ except Exception as problem:
     st.error("Some project files are missing. Run the earlier phases first. Details: " + str(problem))
     st.stop()
 
-testFile = os.path.join(outputsDir, "testscores.csv")
+testFile = Path(outputsDir) / "testscores.csv"
 rocText, prText = "", ""
-if os.path.exists(testFile):
+if testFile.exists():
     scoreTable = pd.read_csv(testFile)
     boostRow = scoreTable[scoreTable["model"] == "XGBoost"]
     if len(boostRow) > 0:
@@ -518,9 +521,10 @@ if isTestMode:
 
     # ---------- how reliable (open by default) ----------
     with st.expander("How reliable are the levels?", expanded=True):
-        tierFile = os.path.join(outputsDir, "risktiers.csv")
+        outputsPath = Path(outputsDir)
+        tierFile = outputsPath / "risktiers.csv"
         highRate = ""
-        if os.path.exists(tierFile):
+        if tierFile.exists():
             reliability = pd.read_csv(tierFile)
             bodyRows = ""
             for r in reliability.itertuples():
@@ -558,8 +562,9 @@ if isTestMode:
         )
 
     with st.expander("Model performance", expanded=False):
-        valFile = os.path.join(outputsDir, "validationdetails.csv")
-        if os.path.exists(valFile):
+        outputsPath = Path(outputsDir)
+        valFile = outputsPath / "validationdetails.csv"
+        if valFile.exists():
             valTable = pd.read_csv(valFile)
             valRows = ""
             for r in valTable.itertuples():
@@ -583,8 +588,8 @@ if isTestMode:
                 valRows,
             )
 
-        timeFile = os.path.join(outputsDir, "timecheck.csv")
-        if os.path.exists(timeFile):
+        timeFile = outputsPath / "timecheck.csv"
+        if timeFile.exists():
             timeTable = pd.read_csv(timeFile)
             timeRows = ""
             for r in timeTable.itertuples():
@@ -602,8 +607,8 @@ if isTestMode:
                 timeRows,
             )
 
-        testPerfFile = os.path.join(outputsDir, "testscores.csv")
-        if os.path.exists(testPerfFile):
+        testPerfFile = outputsPath / "testscores.csv"
+        if testPerfFile.exists():
             testPerfTable = pd.read_csv(testPerfFile)
             testRows = ""
             for r in testPerfTable.itertuples():
@@ -627,8 +632,8 @@ if isTestMode:
                 testRows,
             )
 
-        leadFile = os.path.join(outputsDir, "leadtime.csv")
-        if os.path.exists(leadFile):
+        leadFile = outputsPath / "leadtime.csv"
+        if leadFile.exists():
             leadTable = pd.read_csv(leadFile)
             leadRows = ""
             for r in leadTable.itertuples():
@@ -661,20 +666,20 @@ if isTestMode:
             "<p class='tableSectionHead'>Test results — Evaluation curves and global SHAP importance</p>"
         )
         leftPlot, rightPlot = st.columns(2)
-        rocPath = os.path.join(outputsDir, "roccurves.png")
-        if os.path.exists(rocPath):
-            leftPlot.image(rocPath, caption="ROC curves on sealed test data", width="stretch", alt="ROC curves on test data")
-        prPath = os.path.join(outputsDir, "prcurves.png")
-        if os.path.exists(prPath):
-            rightPlot.image(prPath, caption="Precision-recall curves on sealed test data", width="stretch", alt="Precision recall curves on test data")
+        rocPath = outputsPath / "roccurves.png"
+        if rocPath.exists():
+            leftPlot.image(str(rocPath), caption="ROC curves on sealed test data", width="stretch", alt="ROC curves on test data")
+        prPath = outputsPath / "prcurves.png"
+        if prPath.exists():
+            rightPlot.image(str(prPath), caption="Precision-recall curves on sealed test data", width="stretch", alt="Precision recall curves on test data")
 
-        matrixPath = os.path.join(outputsDir, "confusionmatrices.png")
-        if os.path.exists(matrixPath):
-            st.image(matrixPath, caption="Hourly confusion matrices on sealed test data", width="stretch", alt="Confusion matrices on test data")
+        matrixPath = outputsPath / "confusionmatrices.png"
+        if matrixPath.exists():
+            st.image(str(matrixPath), caption="Hourly confusion matrices on sealed test data", width="stretch", alt="Confusion matrices on test data")
 
-        shapPath = os.path.join(outputsDir, "shapglobal.png")
-        if os.path.exists(shapPath):
-            st.image(shapPath, caption="Global SHAP importance (3,000 test hours)", width="stretch", alt="Global SHAP feature importance")
+        shapPath = outputsPath / "shapglobal.png"
+        if shapPath.exists():
+            st.image(str(shapPath), caption="Global SHAP importance (3,000 test hours)", width="stretch", alt="Global SHAP feature importance")
 
 # ==============================================================================
 # MODE 2: UPLOAD CSV
@@ -684,10 +689,9 @@ elif modeChoice == "Upload CSV":
     statusPillSlot.html(buildStatusPill("Custom CSV · Upload"))
     renderHeader()
 
-    templatePath = os.path.join(baseDir, "samples", "samplerecord.csv")
-    if os.path.exists(templatePath):
-        with open(templatePath, "rb") as file:
-            templateBytes = file.read()
+    templatePath = Path(baseDir) / "samples" / "samplerecord.csv"
+    if templatePath.exists():
+        templateBytes = templatePath.read_bytes()
     else:
         templateBytes = makesample().to_csv(index=False).encode("utf-8")
 

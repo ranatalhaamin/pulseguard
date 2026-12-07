@@ -158,6 +158,15 @@ The Streamlit interface is styled after the Stitch clinical specification in `de
 
 ---
 
+## Deploy
+
+- **Live link:** `https://<your-app-name>.streamlit.app` *(update after deploying on Streamlit Community Cloud)*
+- **Run locally:** `pip install -r requirements.txt` followed by `streamlit run app.py` (Python 3.12+ recommended).
+- **Data credit:** PhysioNet / Computing in Cardiology Challenge 2019 (Training Set A).
+- **Disclaimer:** Research prototype only. Not for clinical diagnosis, triage, or treatment.
+
+---
+
 ## Dataset Credit
 
 Dataset: **PhysioNet / Computing in Cardiology Challenge 2019 — Early Prediction of Sepsis from Clinical Data** (Reyna et al., 2020; PhysioNet, Goldberger et al., 2000). Raw `.psv` files and processed `.parquet` files are excluded via `.gitignore` and are not stored in this repository.
