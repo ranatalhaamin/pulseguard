@@ -1,5 +1,6 @@
 # src/uiparts.py - Reusable Stitch HTML component builders for PulseGuard
 import html
+from config import vitals, windowHours
 
 
 def safeText(text):
@@ -237,4 +238,107 @@ def buildTableHtml(headers, numericCols, rowsHtml):
         "<div class='dataTableWrap'><table class='dataTable'>"
         f"<thead><tr>{thHtml}</tr></thead>"
         f"<tbody>{rowsHtml}</tbody></table></div>"
+    )
+
+
+suffixLabels = {
+    "mean": "6h mean",
+    "min": "lowest in last " + str(windowHours) + " hours",
+    "max": "highest in last " + str(windowHours) + " hours",
+    "change": "change over " + str(windowHours) + " hours",
+}
+
+
+# Convert raw model feature key into a clinician-readable phrase
+def friendlyFeatureName(feature):
+    if feature == "ICULOS":
+        return "Hours in ICU"
+    for vital in vitals:
+        if feature == vital:
+            return vital + " (now)"
+        if feature.startswith(vital) and feature[len(vital):] in suffixLabels:
+            return vital + " " + suffixLabels[feature[len(vital):]]
+    return feature
+
+
+def formatDriverNumber(value):
+    num = float(value)
+    return str(int(round(num))) if abs(num - round(num)) < 0.05 else str(round(num, 1))
+
+
+def formatBoldDrivers(items):
+    return ", ".join(
+        "<strong class='driverHighlight'>" + safeText(friendlyFeatureName(r.feature) + " = " + formatDriverNumber(r.value)) + "</strong>"
+        for r in items
+    )
+
+
+# Full-width SHAP diverging bars and plain-language summary card
+def buildShapCard(reasons):
+    maxPush = float(reasons["push"].abs().max()) or 1.0
+    rowsHtml = ""
+    for r in reasons.itertuples():
+        pushVal = float(r.push)
+        widthPct = str(round(min(90.0, 90.0 * abs(pushVal) / maxPush), 1)) + "%"
+        labelText = safeText(friendlyFeatureName(r.feature) + " = " + formatDriverNumber(r.value))
+        if pushVal > 0:
+            trackHtml = (
+                "<div class='shapHalfLeft'></div>"
+                "<div class='shapZeroLine'></div>"
+                f"<div class='shapHalfRight'><div class='shapBarUp' style='width:{widthPct}'></div></div>"
+            )
+            valClass = "shapValueUp"
+            sign = "+"
+        else:
+            trackHtml = (
+                f"<div class='shapHalfLeft'><div class='shapBarDown' style='width:{widthPct}'></div></div>"
+                "<div class='shapZeroLine'></div>"
+                "<div class='shapHalfRight'></div>"
+            )
+            valClass = "shapValueDown"
+            sign = "-"
+        rowsHtml += (
+            "<div class='shapRow'>"
+            f"<span class='shapLabel'>{labelText}</span>"
+            f"<div class='shapTrack'>{trackHtml}</div>"
+            f"<span class='shapValue {valClass}'>{sign}{format(abs(pushVal), '.2f')}</span>"
+            "</div>"
+        )
+
+    raisers = [r for r in reasons.itertuples() if r.push > 0][:4]
+    lowerers = [r for r in reasons.itertuples() if r.push < 0][:3]
+
+    bulletHtml = ""
+    if len(raisers) == 1:
+        bulletHtml += "<li>" + formatBoldDrivers(raisers) + " is the main signal pushing the score up.</li>"
+    elif len(raisers) > 1:
+        bulletHtml += "<li>" + formatBoldDrivers(raisers) + " are the main signals pushing the score up.</li>"
+    else:
+        bulletHtml += "<li>No top signals push the score up at this hour.</li>"
+
+    if len(lowerers) == 1:
+        bulletHtml += "<li>" + formatBoldDrivers(lowerers) + " pushes the score down.</li>"
+    elif len(lowerers) > 1:
+        bulletHtml += "<li>" + formatBoldDrivers(lowerers) + " push the score down.</li>"
+    else:
+        bulletHtml += "<li>No top signals push the score down at this hour.</li>"
+
+    bulletHtml += (
+        "<li>Hours in ICU is the strongest single signal in this model overall. "
+        "It reflects that sepsis tends to appear later in a stay, and is not a bedside measurement.</li>"
+    )
+
+    return (
+        "<section class='shapCard' aria-label='SHAP feature attributions'>"
+        "<div class='shapHeadRow'>"
+        "<h2 class='chartTitle'>Why this score?</h2>"
+        "<div class='shapLegend'>"
+        "<span class='shapLegendItem'><span class='shapSwatch shapSwatchUp' aria-hidden='true'></span><span>Raises risk</span></span>"
+        "<span class='shapLegendItem'><span class='shapSwatch shapSwatchDown' aria-hidden='true'></span><span>Lowers risk</span></span>"
+        "</div></div>"
+        f"<div class='shapBarsList'>{rowsHtml}</div>"
+        "<div class='shapKeyBox'>"
+        "<h3 class='shapKeyTitle'>Key drivers in plain language</h3>"
+        f"<ul class='shapKeyList'>{bulletHtml}</ul>"
+        "</div></section>"
     )

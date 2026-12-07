@@ -1028,14 +1028,293 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   margin: 12px 0 0 0;
 }}
 
-/* Temporary compatibility styles for stage C */
-.card {{
-  background: var(--cardColor);
+/* Equal-height chart cards grid and card styling */
+[data-testid="stHorizontalBlock"]:has(.st-key-riskChartCard) {{
+  align-items: stretch !important;
+  gap: 16px !important;
+}}
+
+[data-testid="stHorizontalBlock"]:has(.st-key-riskChartCard) > [data-testid="stColumn"] {{
+  display: flex !important;
+  flex-direction: column !important;
+}}
+
+[data-testid="stHorizontalBlock"]:has(.st-key-riskChartCard) > [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+[data-testid="stHorizontalBlock"]:has(.st-key-riskChartCard) > [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] {{
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}}
+
+.st-key-riskChartCard[data-testid="stVerticalBlock"],
+.st-key-vitalChartCard[data-testid="stVerticalBlock"] {{
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  background-color: var(--cardColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 12px !important;
+  padding: 24px !important;
+  box-shadow: var(--cardShadow) !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}}
+
+.st-key-riskChartCard .stPlotlyChart,
+.st-key-vitalChartCard .stPlotlyChart {{
+  margin: 0 !important;
+}}
+
+.chartTitle {{
+  font-family: 'Inter', sans-serif;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+/* Compact vital selectbox aligned flush right inside chart header */
+.st-key-vitalChartCard [data-testid="stHorizontalBlock"] {{
+  justify-content: space-between !important;
+  align-items: center !important;
+  width: 100% !important;
+}}
+
+.st-key-vitalChartCard [data-testid="stHorizontalBlock"] > [data-testid="stLayoutWrapper"]:last-child {{
+  width: auto !important;
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+}}
+
+.st-key-vitalChartCard [data-testid="stSelectbox"] {{
+  width: 96px !important;
+  min-width: 96px !important;
+  max-width: 96px !important;
+}}
+
+.st-key-vitalChartCard [data-baseweb="select"] > div {{
+  background-color: var(--subtleColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 8px !important;
+  min-height: 32px !important;
+  padding: 2px 10px !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 500 !important;
+  color: var(--textColor) !important;
+}}
+
+.vitalLegend {{
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: -8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--mutedColor);
+}}
+
+.legendItem {{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}}
+
+.legendSolidLine {{
+  width: 16px;
+  height: 2px;
+  background-color: var(--primaryColor);
+  display: inline-block;
+}}
+
+.legendDottedLine {{
+  width: 16px;
+  height: 0;
+  border-top: 2px dotted var(--mutedColor);
+  display: inline-block;
+}}
+
+.chartFootNote {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--mutedColor);
+  margin: 0;
+}}
+
+/* Full-width SHAP attribution card */
+.shapCard {{
+  background-color: var(--cardColor);
   border: 1px solid var(--borderColor);
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--cardShadow);
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}}
+
+.shapHeadRow {{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}}
+
+.shapLegend {{
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--textColor);
+}}
+
+.shapLegendItem {{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}}
+
+.shapSwatch {{
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  display: inline-block;
+}}
+
+.shapSwatchUp {{
+  background-color: var(--shapRaises);
+}}
+
+.shapSwatchDown {{
+  background-color: var(--shapLowers);
+}}
+
+.shapBarsList {{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}}
+
+.shapRow {{
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 16px;
+}}
+
+.shapLabel {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--textColor);
+  text-align: right;
+}}
+
+.shapTrack {{
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}}
+
+.shapHalfLeft {{
+  width: 50%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}}
+
+.shapZeroLine {{
+  width: 1px;
+  height: 100%;
+  background-color: var(--borderColor);
+  flex-shrink: 0;
+}}
+
+.shapHalfRight {{
+  width: 50%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}}
+
+.shapBarUp {{
+  height: 16px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--shapRaises);
+}}
+
+.shapBarDown {{
+  height: 16px;
+  border-radius: 4px 0 0 4px;
+  background-color: var(--shapLowers);
+}}
+
+.shapValue {{
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: right;
+}}
+
+.shapValueUp {{
+  color: var(--shapRaisesText);
+}}
+
+.shapValueDown {{
+  color: var(--shapLowersText);
+}}
+
+.shapKeyBox {{
+  padding-top: 16px;
+  border-top: 1px solid var(--borderColor);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+
+.shapKeyTitle {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+.shapKeyList {{
+  margin: 0;
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--mutedColor);
+}}
+
+.driverHighlight {{
+  font-weight: 600;
+  color: var(--textColor);
 }}
 </style>"""
     return css

@@ -6,12 +6,12 @@ import os
 import joblib
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 from config import baseDir, dataProcessed, limits, modelsDir, outputsDir, target, vitals, windowHours
 from src.explain import getBooster, getShapValues, topReasons
 from src.features import addWindowFeatures
 from src.newrecord import checkrecord, makesample, preparerecord, scorerecord
+from src.uicharts import buildRiskChart, buildVitalChart, buildVitalLegend, getChartConfig
 from src.uiparts import (
     buildAmberAlertBanner,
     buildBrandHeader,
@@ -25,6 +25,7 @@ from src.uiparts import (
     buildResultCards,
     buildRiskBadge,
     buildSearchHelper,
+    buildShapCard,
     buildSidebarFooter,
     buildSidebarInfoBox,
     buildSliderHead,
@@ -44,54 +45,10 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ---------- Stage A theme & tokens ----------
+# ---------- Stitch theme & tokens ----------
 themeMode = injectStyles()
 tokens = getThemeTokens(themeMode)
 isDark = themeMode == "dark"
-
-# Temporary bridge dict for charts/SHAP until Stage B & Stage C replace them
-c = {
-    "card": tokens["cardColor"],
-    "text": tokens["textColor"],
-    "muted": tokens["mutedColor"],
-    "pill": tokens["subtleColor"],
-    "pillText": tokens["mutedColor"],
-    "up": tokens["shapRaises"],
-    "down": tokens["shapLowersText"],
-    "line": tokens["primaryColor"],
-    "grid": tokens["borderColor"],
-    "bodyFont": "Inter",
-    "Low": (tokens["riskLowText"], tokens["riskLowTint"], tokens["riskLowColor"]),
-    "Medium": (tokens["riskMediumText"], tokens["riskMediumTint"], tokens["riskMediumColor"]),
-    "High": (tokens["riskHighText"], tokens["riskHighTint"], tokens["riskHighColor"]),
-}
-levelIcons = {"Low": "check_circle", "Medium": "warning", "High": "error"}
-
-# ---------- words a nurse can read ----------
-suffixWords = {"mean": "6h mean",
-               "min": "lowest in last " + str(windowHours) + " hours",
-               "max": "highest in last " + str(windowHours) + " hours",
-               "change": "change over " + str(windowHours) + " hours"}
-
-
-def friendlyName(feature):
-    if feature == "ICULOS":
-        return "Hours in ICU"
-    for vital in vitals:
-        if feature == vital:
-            return vital + " (now)"
-        if feature.startswith(vital) and feature[len(vital):] in suffixWords:
-            return vital + " " + suffixWords[feature[len(vital):]]
-    return feature
-
-
-def niceNumber(value):
-    value = float(value)
-    return str(int(round(value))) if abs(value - round(value)) < 0.05 else str(round(value, 1))
-
-
-def icon(name, extra=""):
-    return "<span class='icon' " + extra + ">" + name + "</span>"
 
 
 @st.cache_resource
@@ -113,20 +70,6 @@ def findLevel(score, tiers):
     if score >= tiers["medium"]:
         return "Medium"
     return "Low"
-
-
-def chartLayout(height):
-    return dict(paper_bgcolor=c["card"], plot_bgcolor=c["card"], height=height,
-                font=dict(family=c["bodyFont"] + ", sans-serif", size=13, color=c["text"]),
-                margin=dict(l=44, r=96, t=30, b=36), hovermode="x unified",
-                xaxis=dict(showgrid=False, linecolor=c["grid"], tickfont=dict(color=c["muted"]),
-                           title=dict(text="Hour of stay", font=dict(color=c["muted"]))),
-                yaxis=dict(showgrid=True, gridcolor=c["grid"], zeroline=False,
-                           tickfont=dict(color=c["muted"])),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-
-
-chartConfig = {"displayModeBar": False}
 
 
 def readTextValue(table, filterCol, filterText, valueCol, digits=4):
@@ -227,11 +170,6 @@ def buildChartBanner(firstHighHour, firstLabelHour, labelVisible):
     return "No High alarm up to this hour."
 
 
-def boldList(items):
-    return ", ".join("<strong>" + friendlyName(r.feature) + " = " + niceNumber(r.value) + "</strong>"
-                     for r in items)
-
-
 # read uploaded csv in memory without mangling duplicate header names
 def readCsvBytes(rawBytes):
     try:
@@ -296,124 +234,70 @@ def renderWhatIf(stay, originalRow, recordKey):
     return stay, edited
 
 
-# shared risk score chart and vital trend chart
+# shared risk score chart and vital trend chart styled to Stitch design
 def renderCharts(hours, scores, featureTable, tiers, chartKey, firstLabelHour, labelVisible, isCustom):
-    mediumText = format(tiers["medium"], ".2f")
-    highText = format(tiers["high"], ".2f")
-    leftChart, rightChart = st.columns(2)
+    leftChart, rightChart = st.columns(2, gap="medium")
+    chartConfig = getChartConfig()
+    firstMedHour = firstHourAt(hours, scores, tiers["medium"])
+    firstHighHour = firstHourAt(hours, scores, tiers["high"])
+    currentLevel = findLevel(float(scores[-1]), tiers)
 
-    with leftChart.container(border=True):
-        st.markdown("<p class='cardtitle'>Risk score over the stay</p><p class='cardsub'>Hours "
-                    + str(hours[0]) + " to " + str(hours[-1]) + " · Thresholds at " + mediumText
-                    + " (Medium) and " + highText + " (High)</p>", unsafe_allow_html=True)
-        firstMedHour = firstHourAt(hours, scores, tiers["medium"])
-        firstHighHour = firstHourAt(hours, scores, tiers["high"])
-
-        riskFigure = go.Figure()
-        riskFigure.add_trace(go.Scatter(x=hours, y=list(scores), mode="lines+markers", name="Risk score",
-                                        showlegend=False, line=dict(color=c["line"], width=2.5),
-                                        marker=dict(size=5), hovertemplate="%{y:.3f}"))
-        riskFigure.add_hline(y=tiers["medium"], line_dash="dash", line_color=c["Medium"][2],
-                             annotation_text="Medium " + mediumText, annotation_position="right")
-        riskFigure.add_hline(y=tiers["high"], line_dash="dash", line_color=c["High"][2],
-                             annotation_text="High " + highText, annotation_position="right")
-
-        if firstMedHour is not None:
-            riskFigure.add_trace(go.Scatter(
-                x=[firstMedHour, firstMedHour], y=[0, 1], mode="lines", name="First Medium",
-                line=dict(color=c["Medium"][2], width=1.5, dash="dot"), hoverinfo="skip"))
-        if firstHighHour is not None:
-            riskFigure.add_trace(go.Scatter(
-                x=[firstHighHour, firstHighHour], y=[0, 1], mode="lines", name="First High",
-                line=dict(color=c["High"][2], width=2, dash="solid"), hoverinfo="skip"))
-        if (not isCustom) and labelVisible and firstLabelHour > 0:
-            riskFigure.add_trace(go.Scatter(
-                x=[firstLabelHour, firstLabelHour], y=[0, 1], mode="lines", name="First positive label",
-                line=dict(color=c["text"], width=2, dash="dash"), hoverinfo="skip"))
-
-        riskFigure.update_layout(**chartLayout(330))
-        riskFigure.update_layout(
-            showlegend=True,
-            margin=dict(l=44, r=96, t=54, b=36),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=12)))
-        riskFigure.update_yaxes(range=[0, 1], title=dict(text="Risk score", font=dict(color=c["muted"])))
-        st.plotly_chart(riskFigure, width="stretch", config=chartConfig)
-        if isCustom:
-            st.html(buildInfoNoteBanner(buildChartBanner(firstHighHour, None, False)))
-            st.caption("Custom record: no sepsis label is available. Early alarms are not all true warnings.")
-        else:
+    with leftChart:
+        with st.container(key="riskChartCard"):
+            st.html("<h2 class='chartTitle'>Risk score over the stay</h2>")
+            riskFigure = buildRiskChart(
+                hours,
+                scores,
+                tiers,
+                currentLevel,
+                firstMedHour,
+                firstHighHour,
+                firstLabelHour,
+                labelVisible,
+                isCustom,
+                tokens,
+                isDark,
+            )
+            st.plotly_chart(riskFigure, width="stretch", config=chartConfig, theme=None)
             st.html(buildInfoNoteBanner(buildChartBanner(firstHighHour, firstLabelHour, labelVisible)))
-            st.caption("Selected test set example, not typical performance. Early alarms are not all true warnings. "
-                       "SepsisLabel starts 6 hours before clinical onset.")
+            if isCustom:
+                footText = "Custom record: no sepsis label is available. Early alarms are not all true warnings."
+            else:
+                footText = (
+                    "Selected test set example, not typical performance. Early alarms are not all true warnings. "
+                    "SepsisLabel starts 6 hours before clinical onset."
+                )
+            st.html("<p class='chartFootNote'>" + safeText(footText) + "</p>")
 
-    with rightChart.container(border=True):
-        titleBox, pickBox = st.columns([3, 2])
-        vitalChoice = pickBox.selectbox("Vital sign to plot", vitals, key="vital" + chartKey,
-                                        label_visibility="collapsed")
-        titleBox.markdown("<p class='cardtitle'>Vital sign over the stay</p><p class='cardsub'>Hourly reading vs. "
-                          + str(windowHours) + "-hour rolling average</p>", unsafe_allow_html=True)
-        vitalFigure = go.Figure()
-        vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice]), mode="lines+markers",
-                                         name=vitalChoice, line=dict(color=c["line"], width=2.5),
-                                         marker=dict(size=5)))
-        vitalFigure.add_trace(go.Scatter(x=hours, y=list(featureTable[vitalChoice + "mean"]), mode="lines",
-                                         name=str(windowHours) + "h avg",
-                                         line=dict(color=c["muted"], dash="dot", width=2)))
-        vitalFigure.update_layout(**chartLayout(330))
-        vitalFigure.update_layout(
-            margin=dict(l=44, r=24, t=48, b=36),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0))
-        st.plotly_chart(vitalFigure, width="stretch", config=chartConfig)
-        st.caption("Missing readings use the last known value. At the start of a stay they use the "
-                   "training median, so early jumps may not be real.")
-
-
-# shared SHAP card
-def renderShapCard(reasons, hour):
-    biggest = float(reasons["push"].abs().max()) or 1.0
-    rowsHtml = ""
-    for r in reasons.itertuples():
-        width = str(round(100 * abs(float(r.push)) / biggest * 0.95, 1)) + "%"
-        label = friendlyName(r.feature) + " = " + niceNumber(r.value)
-        if r.push > 0:
-            track = ("<div class='shapleft'></div><div class='shapright'><div class='barup' style='width:"
-                     + width + "'></div></div>")
-            color, sign = c["up"], "+"
-        else:
-            track = ("<div class='shapleft'><div class='bardown' style='width:" + width
-                     + "'></div></div><div class='shapright'></div>")
-            color, sign = c["down"], "-"
-        rowsHtml += ("<div class='shaprow'><span class='shaplabel'>" + label + "</span><div class='shaptrack'>"
-                     + track + "</div><span class='shapvalue' style='color:" + color + "'>" + sign
-                     + format(abs(float(r.push)), ".2f") + "</span></div>")
-
-    raisers = [r for r in reasons.itertuples() if r.push > 0][:4]
-    lowerers = [r for r in reasons.itertuples() if r.push < 0][:3]
-
-    keyHtml = "<ul>"
-    if len(raisers) == 1:
-        keyHtml += "<li>" + boldList(raisers) + " is the main signal pushing the score up.</li>"
-    elif len(raisers) > 1:
-        keyHtml += "<li>" + boldList(raisers) + " are the main signals pushing the score up.</li>"
-    else:
-        keyHtml += "<li>No top signals push the score up at this hour.</li>"
-    if len(lowerers) == 1:
-        keyHtml += "<li>" + boldList(lowerers) + " pushes the score down.</li>"
-    elif len(lowerers) > 1:
-        keyHtml += "<li>" + boldList(lowerers) + " push the score down.</li>"
-    else:
-        keyHtml += "<li>No top signals push the score down at this hour.</li>"
-    keyHtml += ("<li>Hours in ICU is the strongest single signal in this model overall. It reflects that sepsis "
-                "tends to appear later in a stay, and is not a bedside measurement.</li></ul>")
-
-    st.markdown(
-        "<div class='card'><div style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;"
-        "margin-bottom:16px'><div><p class='cardtitle'>Why this score?</p><p class='cardsub'>Top 8 SHAP feature "
-        "contributions at Hour " + str(hour) + "</p></div><div class='keylegend'><span style='color:" + c["up"]
-        + "'><span class='swatch' style='background:" + c["up"] + "'></span>Raises risk</span><span style='color:"
-        + c["down"] + "'><span class='swatch' style='background:" + c["down"] + "'></span>Lowers risk</span></div></div>"
-        + rowsHtml + "<div class='keybox'><strong style='font-size:12px'>Key drivers in plain language</strong>"
-        + keyHtml + "</div></div>", unsafe_allow_html=True)
+    with rightChart:
+        with st.container(key="vitalChartCard"):
+            with st.container(
+                horizontal=True,
+                horizontal_alignment="distribute",
+                vertical_alignment="center",
+                width="stretch",
+            ):
+                st.html("<h2 class='chartTitle'>Vital sign over the stay</h2>", width="content")
+                vitalChoice = st.selectbox(
+                    "Vital sign to plot",
+                    vitals,
+                    key="vital" + chartKey,
+                    label_visibility="collapsed",
+                )
+            st.html(buildVitalLegend(vitalChoice))
+            vitalFigure = buildVitalChart(
+                hours,
+                vitalChoice,
+                list(featureTable[vitalChoice]),
+                list(featureTable[vitalChoice + "mean"]),
+                tokens,
+                isDark,
+            )
+            st.plotly_chart(vitalFigure, width="stretch", config=chartConfig, theme=None)
+            st.html(
+                "<p class='chartFootNote'>Missing readings use the last known value. At the start of a stay "
+                "they use the training median, so early jumps may not be real.</p>"
+            )
 
 
 # shared output flow for validated custom records (Upload CSV or Manual entry)
@@ -473,7 +357,7 @@ def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordK
     st.html(buildResultCards(score, level, customHour, tiers, "Not available", labelNote, True))
     st.html(buildIculosBanner())
     renderCharts(list(featureTable["hour"]), scores, featureTable, tiers, recordKey, None, False, True)
-    renderShapCard(reasons, customHour)
+    st.html(buildShapCard(reasons))
 
 
 # ---------- load ----------
@@ -630,7 +514,7 @@ if isTestMode:
     firstLabelHour = int(stayAll.loc[stayAll[target] == 1, "hour"].iloc[0]) if len(sickHours) > 0 else None
     labelVisible = (firstLabelHour is not None) and (firstLabelHour <= hour)
     renderCharts(list(featureTable["hour"]), scores, featureTable, tiers, patientId, firstLabelHour, labelVisible, False)
-    renderShapCard(reasons, hour)
+    st.html(buildShapCard(reasons))
 
     # ---------- how reliable (open by default) ----------
     with st.expander("How reliable are the levels?", expanded=True):
