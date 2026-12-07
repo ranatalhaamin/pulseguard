@@ -12,153 +12,52 @@ from config import baseDir, dataProcessed, limits, modelsDir, outputsDir, target
 from src.explain import getBooster, getShapValues, topReasons
 from src.features import addWindowFeatures
 from src.newrecord import checkrecord, makesample, preparerecord, scorerecord
+from src.uiparts import (
+    buildBrandHeader,
+    buildIcon,
+    buildIculosBanner,
+    buildInfoNoteBanner,
+    buildPageFooter,
+    buildPageHero,
+    buildResearchBanner,
+    buildSearchHelper,
+    buildSidebarFooter,
+    buildSidebarInfoBox,
+    buildSliderHead,
+    buildSliderRange,
+    buildStatusPill,
+)
+from src.uistyle import getThemeTokens, injectStyles
 
-st.set_page_config(page_title="PulseGuard", page_icon="🫀", layout="wide")
+st.set_page_config(
+    page_title="PulseGuard",
+    page_icon=":material/monitor_heart:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-# ---------- theme: follows .streamlit/config.toml (base = light or dark) ----------
-themeName = st.get_option("theme.base") or "light"
-isDark = themeName == "dark"
+# ---------- Stage A theme & tokens ----------
+themeMode = injectStyles()
+tokens = getThemeTokens(themeMode)
+isDark = themeMode == "dark"
 
-lightColors = {
-    "canvas": "#F8F9FC", "sidebar": "#F2F4F6", "card": "#FFFFFF", "border": "#D0D7DD",
-    "text": "#191C1E", "muted": "#40484D", "accent": "#00435A", "outline": "#70787D",
-    "hover": "#F2F4F6", "inputBg": "#F2F4F6", "chip": "#E1F3FF", "chipText": "#003547",
-    "pill": "#CBE3F2", "pillText": "#1D333E", "shadow": "0 1px 3px rgba(0,30,43,0.05)",
-    "bannerBg": "#FFF8E6", "bannerText": "#5C3800", "bannerBorder": "#E5C17B",
-    "Low": ("#0B4F39", "#E6F4EF", "#0F6B4E"),
-    "Medium": ("#6B3800", "#FFF3DC", "#8A4B00"),
-    "High": ("#7D1010", "#FDEAEA", "#A81818"),
-    "up": "#C93B2B", "down": "#1A659E", "line": "#00435A", "grid": "#E7E8EB",
-    "headFont": "Libre Franklin", "bodyFont": "Source Sans 3", "monoFont": "Source Code Pro",
-    "fontLink": "family=Libre+Franklin:wght@600;700&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro:wght@500;700",
+# Temporary bridge dict for charts/SHAP until Stage B & Stage C replace them
+c = {
+    "card": tokens["cardColor"],
+    "text": tokens["textColor"],
+    "muted": tokens["mutedColor"],
+    "pill": tokens["subtleColor"],
+    "pillText": tokens["mutedColor"],
+    "up": tokens["shapRaises"],
+    "down": tokens["shapLowersText"],
+    "line": tokens["primaryColor"],
+    "grid": tokens["borderColor"],
+    "bodyFont": "Inter",
+    "Low": (tokens["riskLowText"], tokens["riskLowTint"], tokens["riskLowColor"]),
+    "Medium": (tokens["riskMediumText"], tokens["riskMediumTint"], tokens["riskMediumColor"]),
+    "High": (tokens["riskHighText"], tokens["riskHighTint"], tokens["riskHighColor"]),
 }
-darkColors = {
-    "canvas": "#101416", "sidebar": "#161B1E", "card": "#1C2226", "border": "#2F3940",
-    "text": "#E0E3E5", "muted": "#B4BFC6", "accent": "#88D0F4", "outline": "#5C676E",
-    "hover": "#252C31", "inputBg": "#161B1E", "chip": "#1F3A48", "chipText": "#88D0F4",
-    "pill": "#2B3A44", "pillText": "#CBE3F2", "shadow": "none",
-    "bannerBg": "#2D2312", "bannerText": "#FAD084", "bannerBorder": "#6E521F",
-    "Low": ("#8CE6C3", "#123328", "#5CD6A9"),
-    "Medium": ("#FAD084", "#36260B", "#F5B851"),
-    "High": ("#FFB4AB", "#3D1719", "#FF7B72"),
-    "up": "#F07167", "down": "#64B5F6", "line": "#88D0F4", "grid": "#252C31",
-    "headFont": "Albert Sans", "bodyFont": "PT Sans", "monoFont": "PT Mono",
-    "fontLink": "family=Albert+Sans:wght@600;700&family=PT+Sans:wght@400;700&family=PT+Mono",
-}
-c = darkColors if isDark else lightColors
 levelIcons = {"Low": "check_circle", "Medium": "warning", "High": "error"}
-
-cssTemplate = """
-<style>
-@import url('https://fonts.googleapis.com/css2?@fontLink@&display=swap');
-html, body, .stApp, [data-testid="stMarkdownContainer"] { font-family: '@bodyFont@', sans-serif; }
-h1, h2, h3, .headfont { font-family: '@headFont@', sans-serif !important; }
-.monofont { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
-.icon { font-family: 'Material Symbols Rounded'; text-transform: none; white-space: nowrap; font-weight: normal; font-style: normal;
-        font-size: 20px; line-height: 1; vertical-align: middle; letter-spacing: normal; }
-.stApp { background: @canvas@; color: @text@; }
-[data-testid="stHeader"] { background: transparent; }
-.stAppDeployButton, [data-testid="stToolbar"] { display: none; }
-.block-container { max-width: 1140px; padding: 24px 32px 32px 32px; }
-[data-testid="stSidebar"] { background: @sidebar@; border-right: 1px solid @border@; }
-[data-testid="stSidebar"] > div:first-child { padding-top: 8px; }
-
-/* cards */
-[data-testid="stVerticalBlockBorderWrapper"] {
-  background: @card@; border: 1px solid @border@ !important; border-radius: 12px;
-  box-shadow: @shadow@; }
-.card { background: @card@; border: 1px solid @border@; border-radius: 12px; padding: 20px;
-        box-shadow: @shadow@; height: 100%; box-sizing: border-box; }
-.resultcard { min-height: 156px; display: flex; flex-direction: column; justify-content: space-between; }
-[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stColumn"] > div,
-[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stElementContainer"],
-[data-testid="stHorizontalBlock"]:has(.resultcard) [data-testid="stMarkdown"] { height: 100%; }
-.cardlabel { display: flex; justify-content: space-between; align-items: center;
-             font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-             color: @muted@; }
-.cardnote { font-size: 13px; color: @muted@; margin-top: 6px; }
-.cardtitle { font-family: '@headFont@', sans-serif; font-size: 16px; font-weight: 600; color: @text@; margin: 0; }
-.cardsub { font-size: 13px; color: @muted@; margin: 2px 0 0 0; }
-.bigscore { font-family: '@monoFont@', monospace; font-size: 32px; font-weight: 700;
-            font-variant-numeric: tabular-nums; color: @text@; margin: 10px 0 4px 0; }
-.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 700; }
-.levelrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 8px 0; }
-.legendrow { display: flex; gap: 12px; font-size: 12px; color: @muted@; flex-wrap: wrap; align-items: center; }
-.legendrow .icon { font-size: 15px; }
-
-/* header */
-.pagetitle { font-family: '@headFont@', sans-serif; font-size: 36px; font-weight: 700;
-             letter-spacing: -0.5px; line-height: 44px; margin: 0; color: @text@; }
-.pagesub { font-size: 15px; color: @muted@; margin: 4px 0 0 0; }
-.patientpill { padding: 4px 12px; border-radius: 999px; background: @sidebar@; border: 1px solid @border@;
-               font-family: '@monoFont@', monospace; font-size: 12px; color: @muted@; white-space: nowrap; }
-.banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px;
-          background: @bannerBg@; color: @bannerText@; border: 1px solid @bannerBorder@;
-          font-weight: 600; font-size: 14px; margin: 16px 0 20px 0; }
-
-/* sidebar parts */
-.brandrow { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 16px 0;
-            border-bottom: 1px solid @border@; margin-bottom: 16px; }
-.brandleft { display: flex; align-items: center; gap: 10px; }
-.brandicon { width: 32px; height: 32px; border-radius: 4px; background: @accent@; color: @canvas@;
-             display: flex; align-items: center; justify-content: center; }
-.brandname { font-family: '@headFont@', sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; color: @text@; }
-.brandsub { font-size: 13px; color: @muted@; line-height: 16px; }
-.chip { padding: 2px 8px; border-radius: 999px; background: @chip@; color: @chipText@; font-size: 12px; font-weight: 600; }
-.notebox { display: flex; gap: 10px; padding: 14px; border-radius: 8px; background: @card@;
-           border: 1px solid @border@; font-size: 13px; color: @muted@; margin-top: 8px; }
-.notebox .icon { color: @accent@; }
-.sidefoot { border-top: 1px solid @border@; margin-top: 24px; padding-top: 14px; font-size: 13px; color: @muted@; }
-.sidefoot p { margin: 0 0 4px 0; }
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600;
-    letter-spacing: 0.08em; text-transform: uppercase; color: @muted@; }
-[data-testid="stSidebar"] div[role="radiogroup"] { gap: 8px; }
-[data-testid="stSidebar"] div[role="radiogroup"] > label { background: @card@; border: 1px solid @border@;
-    border-radius: 8px; padding: 10px; width: 100%; transition: border-color 120ms ease-out; }
-[data-testid="stSidebar"] div[role="radiogroup"] > label:hover { border-color: @outline@; }
-[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) { border-color: @accent@; }
-
-/* expanders */
-[data-testid="stExpander"] { background: @card@; border: 1px solid @border@; border-radius: 12px;
-                             box-shadow: @shadow@; overflow: hidden; }
-[data-testid="stExpander"] details { border: none; }
-[data-testid="stExpander"] summary { padding: 14px 20px; transition: background 120ms ease-out; }
-[data-testid="stExpander"] summary:hover { background: @hover@; }
-[data-testid="stExpander"] summary p { font-family: '@headFont@', sans-serif; font-size: 16px; font-weight: 600; }
-[data-testid="stExpander"] [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600; color: @muted@; }
-[data-testid="stNumberInput"] input { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
-
-/* shap rows */
-.shaprow { display: grid; grid-template-columns: 34% 50% 12%; align-items: center; gap: 12px; margin-bottom: 10px; }
-.shaplabel { text-align: right; font-size: 13px; color: @text@; }
-.shaptrack { display: grid; grid-template-columns: 1fr 1fr; height: 24px; background: @sidebar@; border-radius: 4px; }
-.shapleft { border-right: 1px solid @outline@; display: flex; justify-content: flex-end; align-items: center; padding-right: 2px; }
-.shapright { display: flex; align-items: center; padding-left: 2px; }
-.barup { height: 16px; background: @up@; border-radius: 0 4px 4px 0; }
-.bardown { height: 16px; background: @down@; border-radius: 4px 0 0 4px; }
-.shapvalue { font-family: '@monoFont@', monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
-.keybox { border-top: 1px solid @border@; padding-top: 12px; margin-top: 8px; font-size: 13px; color: @muted@; }
-.keybox ul { margin: 6px 0 0 0; padding-left: 18px; }
-.keybox li { margin-bottom: 4px; }
-.keybox strong { color: @text@; }
-.keylegend { display: flex; gap: 16px; font-size: 12px; font-weight: 600; }
-.swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: middle; }
-
-/* reliability table */
-.reltable { width: 100%; border-collapse: collapse; text-align: left; }
-.reltable th { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-               color: @muted@; padding: 8px 16px 8px 0; border-bottom: 1px solid @border@; }
-.reltable td { padding: 10px 16px 10px 0; border-bottom: 1px solid @border@; color: @text@; }
-.reltable td.num { font-family: '@monoFont@', monospace; font-variant-numeric: tabular-nums; }
-.footline { border-top: 1px solid @border@; margin-top: 24px; padding-top: 12px; display: flex;
-            justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: @muted@; }
-</style>
-"""
-css = cssTemplate
-for key, value in c.items():
-    if isinstance(value, str):
-        css = css.replace("@" + key + "@", value)
-st.markdown(css, unsafe_allow_html=True)
 
 # ---------- words a nurse can read ----------
 suffixWords = {"mean": "6h mean",
@@ -364,23 +263,16 @@ def prepareCustomStay(cleanTable, medians):
 
 
 # shared header banner and limitations expander kept visible in every mode
-def renderHeader(pillText):
-    st.markdown(
-        "<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap'>"
-        "<div><h1 class='pagetitle'>PulseGuard</h1><p class='pagesub'>Explainable early warning prototype for ICU "
-        "sepsis risk using XGBoost and SHAP feature attributions.</p></div>"
-        "<span class='patientpill'>" + pillText + "</span></div>"
-        "<div class='banner' role='alert'>" + icon("science", "style='font-size:22px'")
-        + "<span>Research use only. Not for diagnosis, triage or treatment.</span></div>",
-        unsafe_allow_html=True)
-    st.caption("Please read the limitations before interpreting a score.")
-    with st.expander("Read before use", expanded=False, icon=":material/menu_book:"):
+def renderHeader():
+    st.html(buildPageHero())
+    st.html(buildResearchBanner())
+    with st.expander("Read before use", expanded=False):
         st.markdown("\n".join("- " + line for line in buildReadBeforeUse()))
 
 
 # shared what-if panel limited to config.limits
 def renderWhatIf(stay, originalRow, recordKey):
-    with st.expander("What if? Change the latest vitals", expanded=False, icon=":material/tune:"):
+    with st.expander("What if? Change the latest vitals", expanded=False):
         st.caption("Edit the values for the chosen hour and watch the risk change. Earlier hours stay as they are.")
         rowOne = st.columns(4)
         for box, vital in zip(rowOne, vitals[:4]):
@@ -551,7 +443,7 @@ def renderShapCard(reasons, hour):
 
 
 # shared output flow for validated custom records (Upload CSV or Manual entry)
-def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordKey, medians, model, booster, featureNames, tiers):
+def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordKey, medians, model, booster, featureNames, tiers, sliderSlot, infoSlot, modeChoice):
     if warningsList:
         st.warning("\n".join("- " + w for w in warningsList))
     if len(cleanTable) < 6:
@@ -573,15 +465,24 @@ def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordK
     stayAllCustom = prepareCustomStay(cleanTable, medians)
     lastCustomHour = len(stayAllCustom) - 1
     if lastCustomHour > 0:
-        customHour = st.sidebar.slider("Hour of ICU stay", 0, lastCustomHour, lastCustomHour, key=recordKey + "Hour")
+        customHour = st.session_state.get(recordKey + "Hour", lastCustomHour)
+        if customHour > lastCustomHour or customHour < 0:
+            customHour = lastCustomHour
+        with sliderSlot:
+            st.html(buildSliderHead(customHour))
+            customHour = st.slider(
+                "Hour of ICU stay",
+                0,
+                lastCustomHour,
+                customHour,
+                label_visibility="collapsed",
+                key=recordKey + "Hour",
+            )
+            st.html(buildSliderRange(lastCustomHour))
     else:
         customHour = 0
 
-    st.sidebar.markdown(
-        "<div class='notebox'>" + icon("info") + "<span>Only vital signs recorded up to <strong>Hour "
-        + str(customHour) + "</strong> are used for this prediction. The dashboard never looks ahead. "
-        "The slider hour counts recorded rows from 0 and can differ from <strong>Hours in ICU</strong> (ICULOS).</span></div>",
-        unsafe_allow_html=True)
+    infoSlot.html(buildSidebarInfoBox(modeChoice, customHour))
 
     stay = stayAllCustom.iloc[: customHour + 1].copy()
     originalRow = stayAllCustom.iloc[customHour]
@@ -622,33 +523,39 @@ if os.path.exists(testFile):
         prText = "PR-AUC " + format(float(boostRow["prAuc"].iloc[0]), ".2f")
 qualityText = rocText + " · " + prText if rocText else ""
 
-# ---------- sidebar branding ----------
-st.sidebar.markdown(
-    "<div class='brandrow'><div class='brandleft'><div class='brandicon'>" + icon("monitor_heart")
-    + "</div><div><div class='brandname'>PulseGuard</div><div class='brandsub'>ICU Sepsis Prototype</div></div></div>"
-    "<span class='chip'>v1.0</span></div>", unsafe_allow_html=True)
-
-# ---------- top mode selector ----------
-modeChoice = st.segmented_control(
-    "Input mode",
-    ["Test patient", "Upload CSV", "Manual entry"],
-    default="Test patient",
-    key="inputMode",
-)
+# ---------- top mode row: INPUT MODE + segmented control + right status pill ----------
+with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+    with st.container(horizontal=True, vertical_alignment="center", gap="medium", width="content"):
+        st.html("<span class='modeLabelInline'>INPUT MODE</span>", width="content")
+        modeChoice = st.segmented_control(
+            "Input mode",
+            ["Test patient", "Upload CSV", "Manual entry"],
+            default="Test patient",
+            label_visibility="collapsed",
+            width="content",
+            key="modePicker",
+        )
+    statusPillSlot = st.empty()
 if modeChoice is None:
     modeChoice = "Test patient"
 
-# ==============================================================================
-# MODE 1: TEST PATIENT (existing behaviour kept identical)
-# ==============================================================================
-if modeChoice == "Test patient":
-    everSick = table.groupby("patientId")[target].max()
-    stayLengths = table.groupby("patientId").size()
-    idLookup = {str(pid).lower(): pid for pid in everSick.index}
+# ---------- sidebar branding and controls ----------
+everSick = table.groupby("patientId")[target].max()
+stayLengths = table.groupby("patientId").size()
+idLookup = {str(pid).lower(): pid for pid in everSick.index}
 
-    searchText = st.sidebar.text_input("Search patient ID", placeholder="e.g. p000203", key="searchPatientId")
-    st.sidebar.caption("Only de-identified test set patients can be searched.")
+st.sidebar.html(buildBrandHeader())
+isTestMode = modeChoice == "Test patient"
 
+searchText = st.sidebar.text_input(
+    "Search patient ID",
+    placeholder="e.g. p000203",
+    disabled=not isTestMode,
+    key="searchPatientId",
+)
+st.sidebar.html(buildSearchHelper())
+
+if isTestMode:
     cleanQuery = searchText.strip().lower().replace(" ", "")
     if cleanQuery:
         if cleanQuery in idLookup:
@@ -664,15 +571,33 @@ if modeChoice == "Test patient":
     else:
         st.session_state["lastSearchId"] = ""
 
-    group = st.sidebar.radio("Patient group", ["Developed sepsis", "Did not develop sepsis"], key="patientGroup")
-    wanted = 1 if group == "Developed sepsis" else 0
-    patientIds = sorted(everSick[everSick == wanted].index)
-    if st.session_state.get("selectedPatient") not in patientIds:
-        st.session_state["selectedPatient"] = patientIds[0]
-    patientId = st.sidebar.selectbox("Patient ID", patientIds,
-                                     format_func=lambda one: one + " (" + str(int(stayLengths[one])) + "h stay)",
-                                     key="selectedPatient")
+group = st.sidebar.radio(
+    "Patient group",
+    ["Developed sepsis", "Did not develop sepsis"],
+    disabled=not isTestMode,
+    key="patientGroup",
+)
+wanted = 1 if group == "Developed sepsis" else 0
+patientIds = sorted(everSick[everSick == wanted].index)
+if st.session_state.get("selectedPatient") not in patientIds:
+    st.session_state["selectedPatient"] = patientIds[0]
+patientId = st.sidebar.selectbox(
+    "Patient ID",
+    patientIds,
+    format_func=lambda one: one + " (" + str(int(stayLengths[one])) + "h stay)",
+    disabled=not isTestMode,
+    key="selectedPatient",
+)
 
+sidebarSliderSlot = st.sidebar.container(key="sidebarSlider")
+sidebarInfoSlot = st.sidebar.empty()
+with st.sidebar.container(key="sidebarFooter"):
+    st.html(buildSidebarFooter(qualityText))
+
+# ==============================================================================
+# MODE 1: TEST PATIENT (existing behaviour kept identical)
+# ==============================================================================
+if isTestMode:
     stayAll = table[table["patientId"] == patientId].sort_values("hour").reset_index(drop=True)
     lastHour = len(stayAll) - 1
     sickHours = stayAll.index[stayAll[target] == 1]
@@ -681,16 +606,23 @@ if modeChoice == "Test patient":
         hourKey = "hour" + patientId
         if hourKey not in st.session_state:
             st.session_state[hourKey] = defaultHour
-        hour = st.sidebar.slider("Hour of ICU stay", 0, lastHour, key=hourKey)
+        with sidebarSliderSlot:
+            currentHourVal = st.session_state[hourKey]
+            st.html(buildSliderHead(currentHourVal))
+            hour = st.slider(
+                "Hour of ICU stay",
+                0,
+                lastHour,
+                label_visibility="collapsed",
+                key=hourKey,
+            )
+            st.html(buildSliderRange(lastHour))
     else:
         hour = 0
-    st.sidebar.markdown(
-        "<div class='notebox'>" + icon("info") + "<span>Only vital signs recorded up to <strong>Hour "
-        + str(hour) + "</strong> are used for this prediction. The dashboard never looks ahead. "
-        "The slider hour counts recorded rows from 0 and can differ from <strong>Hours in ICU</strong> (ICULOS).</span></div>",
-        unsafe_allow_html=True)
+    sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, hour))
+    statusPillSlot.html(buildStatusPill("Patient " + patientId + " · Hour " + str(hour)))
 
-    renderHeader("Patient " + patientId + " · Hour " + str(hour))
+    renderHeader()
 
     stay = stayAll.iloc[: hour + 1].copy()
     originalRow = stayAll.iloc[hour]
@@ -868,7 +800,9 @@ if modeChoice == "Test patient":
 # MODE 2: UPLOAD CSV
 # ==============================================================================
 elif modeChoice == "Upload CSV":
-    renderHeader("Upload CSV · In-memory only")
+    sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, 0))
+    statusPillSlot.html(buildStatusPill("Custom CSV · Upload"))
+    renderHeader()
     st.caption("Required columns: ICULOS, Age, Gender (0 female, 1 male), HR, O2Sat, Temp, SBP, MAP, DBP, Resp. "
                "1 to 336 rows, maximum 2 MB. Uploaded data stays in memory only.")
 
@@ -885,6 +819,7 @@ elif modeChoice == "Upload CSV":
         file_name="samplerecord.csv",
         mime="text/csv",
         icon=":material/download:",
+        key="downloadTemplate",
     )
 
     uploadedFile = st.file_uploader("Upload patient CSV (max 2 MB)", type=["csv"], key="csvUpload")
@@ -904,14 +839,19 @@ elif modeChoice == "Upload CSV":
                     st.error("Please fix these issues in your CSV file:\n" + "\n".join("- " + err for err in recordErrors))
                 else:
                     _, fillInfo = preparerecord(cleanTable)
-                    renderCustomResults(cleanTable, recordWarnings, fillInfo, "Uploaded CSV",
-                                        "uploadCsv", medians, model, booster, featureNames, tiers)
+                    statusPillSlot.html(buildStatusPill("Custom CSV · " + str(len(cleanTable)) + " rows"))
+                    renderCustomResults(
+                        cleanTable, recordWarnings, fillInfo, "Uploaded CSV",
+                        "uploadCsv", medians, model, booster, featureNames, tiers,
+                        sidebarSliderSlot, sidebarInfoSlot, modeChoice,
+                    )
 
 # ==============================================================================
 # MODE 3: MANUAL ENTRY
 # ==============================================================================
 else:
-    renderHeader("Manual entry · In-memory only")
+    sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, 0))
+    renderHeader()
     st.caption("Edit or add hourly rows below (1 to 336 rows). ICULOS must be whole numbers rising by 1 each row; "
                "Age (14–100) and Gender (0 female, 1 male) must stay the same on every row.")
 
@@ -922,8 +862,9 @@ else:
         width="stretch",
         key="manualEditor",
     )
+    statusPillSlot.html(buildStatusPill("Custom entry · " + str(len(editedTable)) + " rows"))
 
-    if st.button("Score", type="primary", icon=":material/play_arrow:"):
+    if st.button("Score", type="primary", icon=":material/play_arrow:", key="scoreButton"):
         cleanTable, recordErrors, recordWarnings = checkrecord(editedTable)
         if recordErrors:
             st.session_state.pop("manualScored", None)
@@ -945,14 +886,8 @@ else:
             "Manual entry",
             "manualEntry",
             medians, model, booster, featureNames, tiers,
+            sidebarSliderSlot, sidebarInfoSlot, modeChoice,
         )
 
-# ---------- sidebar footer & page footer ----------
-st.sidebar.markdown(
-    "<div class='sidefoot'><p><strong>PhysioNet/CinC Challenge 2019</strong></p>"
-    "<p>20,336 de-identified ICU patients</p><p class='monofont'>Test: " + qualityText + "</p></div>",
-    unsafe_allow_html=True)
-
-st.markdown("<div class='footline'><span>The risk score (0 to 1) is a model ranking score, not a percent "
-            "chance of sepsis.</span><span class='monofont'>" + qualityText + " (sealed test set)</span></div>",
-            unsafe_allow_html=True)
+# ---------- page footer ----------
+st.html(buildPageFooter(qualityText))

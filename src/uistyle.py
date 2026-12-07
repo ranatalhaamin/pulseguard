@@ -1,0 +1,681 @@
+# src/uistyle.py - Stitch design tokens, dual theme variables, and layout CSS
+import streamlit as st
+
+# Palette tokens matching design/designsystem.md exactly
+lightTokens = {
+    "pageColor": "#F4F7FA",
+    "cardColor": "#FFFFFF",
+    "subtleColor": "#F8FAFC",
+    "sidebarColor": "#FFFFFF",
+    "textColor": "#0F172A",
+    "secondaryTextColor": "#475569",
+    "mutedColor": "#64748B",
+    "borderColor": "#E2E8F0",
+    "primaryColor": "#0F766E",
+    "primaryDarkColor": "#0B4F4A",
+    "primaryTintColor": "#D6F8F2",
+    "primaryBorderColor": "rgba(15, 118, 110, 0.20)",
+    "onPrimaryColor": "#FFFFFF",
+    "infoBoxTextColor": "#0B4F4A",
+    "cardShadow": "0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02)",
+    "riskLowColor": "#16A34A",
+    "riskLowText": "#005320",
+    "riskLowTint": "#DCFCE7",
+    "riskLowBorder": "rgba(22, 163, 74, 0.30)",
+    "riskMediumColor": "#D97706",
+    "riskMediumText": "#6E3900",
+    "riskMediumTint": "#FFEDE3",
+    "riskMediumBorder": "rgba(217, 119, 6, 0.30)",
+    "riskHighColor": "#DC2626",
+    "riskHighText": "#93000B",
+    "riskHighTint": "#FFEDEA",
+    "riskHighBorder": "rgba(220, 38, 38, 0.30)",
+    "infoTint": "#EFF6FF",
+    "infoText": "#1D4ED8",
+    "shapRaises": "#DC2626",
+    "shapRaisesText": "#93000B",
+    "shapLowers": "#2563EB",
+    "shapLowersText": "#2563EB",
+    "tooltipBg": "#0F172A",
+    "tooltipText": "#FFFFFF",
+    "tooltipBorder": "#0F172A",
+}
+
+darkTokens = {
+    "pageColor": "#0A1018",
+    "cardColor": "#121B27",
+    "subtleColor": "#172231",
+    "sidebarColor": "#0E1621",
+    "textColor": "#E6EDF5",
+    "secondaryTextColor": "#94A3B8",
+    "mutedColor": "#94A3B8",
+    "borderColor": "#223044",
+    "primaryColor": "#2DD4BF",
+    "primaryDarkColor": "#14B8A6",
+    "primaryTintColor": "#003733",
+    "primaryBorderColor": "rgba(45, 212, 191, 0.30)",
+    "onPrimaryColor": "#00201D",
+    "infoBoxTextColor": "#E6EDF5",
+    "cardShadow": "none",
+    "riskLowColor": "#16A34A",
+    "riskLowText": "#62DF7D",
+    "riskLowTint": "#003914",
+    "riskLowBorder": "rgba(22, 163, 74, 0.30)",
+    "riskMediumColor": "#D97706",
+    "riskMediumText": "#FFB77D",
+    "riskMediumTint": "#4D2600",
+    "riskMediumBorder": "rgba(217, 119, 6, 0.30)",
+    "riskHighColor": "#DC2626",
+    "riskHighText": "#FFB4AB",
+    "riskHighTint": "#690005",
+    "riskHighBorder": "rgba(220, 38, 38, 0.30)",
+    "infoTint": "#0F2942",
+    "infoText": "#93C5FD",
+    "shapRaises": "#DC2626",
+    "shapRaisesText": "#FFB4AB",
+    "shapLowers": "#2563EB",
+    "shapLowersText": "#93C5FD",
+    "tooltipBg": "#0A1018",
+    "tooltipText": "#E6EDF5",
+    "tooltipBorder": "#223044",
+}
+
+
+# Detect active Streamlit theme type (light or dark)
+def detectTheme():
+    try:
+        themeType = st.context.theme.type
+        if themeType in ("light", "dark"):
+            return themeType
+    except Exception:
+        pass
+    optionBase = st.get_option("theme.base")
+    if optionBase == "dark":
+        return "dark"
+    return "light"
+
+
+def getThemeTokens(themeMode):
+    return darkTokens if themeMode == "dark" else lightTokens
+
+
+def formatCssBlock(selector, tokens):
+    lines = [f"  --{key}: {value};" for key, value in tokens.items()]
+    return selector + " {\n" + "\n".join(lines) + "\n}"
+
+
+# Build the complete CSS stylesheet for PulseGuard
+def buildStylesheet(themeMode):
+    lightVars = formatCssBlock(":root", lightTokens)
+    darkMediaVars = "@media (prefers-color-scheme: dark) {\n" + formatCssBlock(":root", darkTokens) + "\n}"
+    explicitVars = formatCssBlock(":root", darkTokens if themeMode == "dark" else lightTokens)
+
+    css = f"""<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block');
+
+{lightVars}
+{darkMediaVars}
+{explicitVars}
+
+/* Base typography and app surfaces */
+html, body, .stApp, [data-testid="stAppViewContainer"] {{
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--pageColor) !important;
+  color: var(--textColor) !important;
+  -webkit-font-smoothing: antialiased;
+}}
+
+[data-testid="stMain"] {{
+  background-color: var(--pageColor) !important;
+}}
+
+/* Hide deploy button and header decoration while keeping main menu for Settings/Theme */
+.stAppDeployButton,
+[data-testid="stAppDeployButton"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"] {{
+  display: none !important;
+}}
+
+[data-testid="stHeader"] {{
+  background: transparent !important;
+  height: 36px !important;
+  pointer-events: none;
+}}
+
+[data-testid="stHeader"] [data-testid="stToolbar"],
+[data-testid="stHeader"] [data-testid="stMainMenu"] {{
+  pointer-events: auto;
+}}
+
+/* Centered 1100px main column with 32px side padding and 24px vertical gaps */
+[data-testid="stMainBlockContainer"],
+.block-container {{
+  max-width: 1164px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding: 24px 32px 32px 32px !important;
+}}
+
+[data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"],
+.block-container > div > [data-testid="stVerticalBlock"] {{
+  gap: 24px !important;
+}}
+
+/* Material Symbols icons */
+.icon {{
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1 !important;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  flex-shrink: 0;
+}}
+
+.monoNum {{
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums !important;
+}}
+
+.fieldLabel {{
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--mutedColor);
+  margin: 0;
+}}
+
+/* Sidebar exact 300px layout, 24px padding, pinned bottom attribution */
+[data-testid="stSidebar"] {{
+  width: 300px !important;
+  min-width: 300px !important;
+  max-width: 300px !important;
+  background-color: var(--sidebarColor) !important;
+  border-right: 1px solid var(--borderColor) !important;
+}}
+
+[data-testid="stSidebarContent"] {{
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100vh !important;
+  overflow-x: hidden !important;
+}}
+
+[data-testid="stSidebarHeader"] {{
+  display: none !important;
+}}
+
+[data-testid="stSidebarUserContent"] {{
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  min-height: 100vh !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}}
+
+[data-testid="stSidebarUserContent"] > div {{
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: calc(100vh - 48px) !important;
+}}
+
+[data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] {{
+  min-height: calc(100vh - 48px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+}}
+
+[data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] > *:has(.sideFootBlock),
+[data-testid="stSidebarUserContent"] .st-key-sidebarFooter {{
+  margin-top: auto !important;
+}}
+
+[data-testid="stSidebarUserContent"] .st-key-sidebarSlider,
+[data-testid="stSidebarUserContent"] .st-key-sidebarFooter,
+[data-testid="stSidebarUserContent"] .st-key-sidebarSlider[data-testid="stVerticalBlock"],
+[data-testid="stSidebarUserContent"] .st-key-sidebarFooter[data-testid="stVerticalBlock"] {{
+  min-height: 0px !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  gap: 0px !important;
+}}
+
+[data-testid="stSidebarUserContent"] .st-key-sidebarFooter {{
+  margin-top: auto !important;
+}}
+
+/* Sidebar brand block */
+.sideBrand {{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}}
+
+.sideBrandLeft {{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}}
+
+.brandBox {{
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background-color: var(--primaryColor);
+  color: var(--onPrimaryColor);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}}
+
+.brandBox::before {{
+  content: "";
+  width: 24px;
+  height: 24px;
+  background-color: var(--onPrimaryColor);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2 12 6 12 9 5 13 19 16 10 18 12 22 12'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2 12 6 12 9 5 13 19 16 10 18 12 22 12'/%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  display: block;
+}}
+
+.brandTitle {{
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+.brandSub {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--mutedColor);
+  margin: 0;
+  white-space: nowrap;
+}}
+
+.versionPill {{
+  padding: 4px 8px;
+  border-radius: 9999px;
+  background-color: var(--subtleColor);
+  border: 1px solid var(--borderColor);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--mutedColor);
+}}
+
+/* Sidebar widget typography and tighter helper attachment */
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{
+  font-family: 'Inter', sans-serif !important;
+  font-size: 12px !important;
+  line-height: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.7px !important;
+  text-transform: uppercase !important;
+  color: var(--mutedColor) !important;
+}}
+
+.st-key-searchPatientId {{
+  margin-bottom: -16px !important;
+}}
+
+.searchHelper {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--mutedColor);
+  margin: 0;
+}}
+
+.st-key-searchPatientId input {{
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  font-weight: 500 !important;
+  background-color: var(--subtleColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 8px !important;
+  color: var(--textColor) !important;
+  padding: 8px 16px !important;
+}}
+
+.st-key-searchPatientId input::placeholder {{
+  color: var(--mutedColor) !important;
+}}
+
+.st-key-searchPatientId [data-baseweb="input"],
+.st-key-searchPatientId [data-baseweb="base-input"] {{
+  background-color: var(--subtleColor) !important;
+  border-color: var(--borderColor) !important;
+  border-radius: 8px !important;
+}}
+
+.st-key-patientGroup [data-testid="stRadioGroup"] {{
+  gap: 8px !important;
+}}
+
+.st-key-patientGroup label p {{
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 400 !important;
+  color: var(--textColor) !important;
+}}
+
+.st-key-selectedPatient [data-baseweb="select"] > div {{
+  background-color: var(--subtleColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 8px !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  font-weight: 500 !important;
+  color: var(--textColor) !important;
+}}
+
+/* Sidebar hour slider row */
+.sliderHeadRow {{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: -16px;
+}}
+
+.sliderHourText {{
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--primaryColor);
+}}
+
+[data-testid="stSidebar"] [data-testid="stSlider"] {{
+  margin-bottom: -8px !important;
+}}
+
+[data-testid="stSidebar"] [data-testid="stSliderThumbValue"],
+[data-testid="stSidebar"] [data-testid="stSliderTickBar"] {{
+  display: none !important;
+}}
+
+.sliderRangeRow {{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--mutedColor);
+}}
+
+/* Sidebar soft info box */
+.sideInfoBox {{
+  border-radius: 12px;
+  padding: 16px;
+  background-color: var(--primaryTintColor);
+  border: 1px solid var(--primaryBorderColor);
+  color: var(--infoBoxTextColor);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}}
+
+/* Sidebar footer attribution */
+.sideFootBlock {{
+  border-top: 1px solid var(--borderColor);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+
+.sideFootBlock p {{
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 13.5px;
+  line-height: 22px;
+  color: var(--mutedColor);
+  white-space: nowrap;
+}}
+
+.sideFootBlock .sideFootMetric {{
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--mutedColor);
+  white-space: nowrap;
+}}
+
+/* Top mode row and segmented control */
+.modeLabelInline {{
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--secondaryTextColor);
+  white-space: nowrap;
+  margin-right: 4px;
+}}
+
+.st-key-modePicker [data-testid="stButtonGroup"] {{
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0 !important;
+  padding: 4px !important;
+  border-radius: 8px !important;
+  background-color: var(--cardColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  width: fit-content !important;
+}}
+
+.st-key-modePicker [data-testid="stButtonGroup"] button {{
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 4px 16px !important;
+  min-height: 30px !important;
+  height: auto !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 500 !important;
+  color: var(--mutedColor) !important;
+  background-color: transparent !important;
+  transition: color 120ms ease-out, background-color 120ms ease-out !important;
+}}
+
+.st-key-modePicker [data-testid="stButtonGroup"] button:hover {{
+  color: var(--textColor) !important;
+  background-color: transparent !important;
+}}
+
+.st-key-modePicker [data-testid="stButtonGroup"] button[aria-checked="true"],
+.st-key-modePicker [data-testid="stButtonGroup"] button[data-selected="true"] {{
+  background-color: var(--primaryColor) !important;
+  color: var(--onPrimaryColor) !important;
+}}
+
+.statusPill {{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 16px;
+  border-radius: 9999px;
+  background-color: var(--cardColor);
+  border: 1px solid var(--borderColor);
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--mutedColor);
+  white-space: nowrap;
+}}
+
+/* Title and subtitle */
+.heroHeader {{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+
+.heroTitle {{
+  font-family: 'Inter', sans-serif;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+.heroSubtitle {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--secondaryTextColor);
+  margin: 0;
+}}
+
+/* Custom alert banners */
+.amberBanner {{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background-color: var(--riskMediumTint);
+  border: 1px solid var(--riskMediumBorder);
+  color: var(--riskMediumText);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+}}
+
+.amberBanner.isMediumWeight {{
+  font-weight: 500;
+}}
+
+.amberBanner .icon {{
+  color: var(--riskMediumColor);
+  font-size: 20px;
+}}
+
+.infoNoteBanner {{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background-color: var(--infoTint);
+  color: var(--infoText);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}}
+
+.infoNoteBanner .icon {{
+  color: var(--infoText);
+  font-size: 18px;
+}}
+
+/* Page footer */
+.pageFooter {{
+  border-top: 1px solid var(--borderColor);
+  padding-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}}
+
+.footerLeft {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--secondaryTextColor);
+  margin: 0;
+}}
+
+.footerRight {{
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--secondaryTextColor);
+  margin: 0;
+}}
+
+/* Temporary compatibility styles for stages B, C, D until restyled */
+.card {{
+  background: var(--cardColor);
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: var(--cardShadow);
+  box-sizing: border-box;
+}}
+
+.resultcard {{
+  min-height: 156px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}}
+
+.bigscore {{
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  color: var(--textColor);
+}}
+</style>"""
+    return css
+
+
+def injectStyles():
+    themeMode = detectTheme()
+    st.html(buildStylesheet(themeMode))
+    return themeMode

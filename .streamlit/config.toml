@@ -1,7 +1,48 @@
 [theme]
-base = "light"
-primaryColor = "#00435A"
-backgroundColor = "#F8F9FC"
-secondaryBackgroundColor = "#F2F4F6"
-textColor = "#191C1E"
-font = "sans serif"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+showSidebarBorder = true
+paddingTop = "1.5rem"
+paddingBottom = "1.5rem"
+
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#F4F7FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+dataframeBorderColor = "#E2E8F0"
+dataframeHeaderBackgroundColor = "#F8FAFC"
+dataframeHeaderTextColor = "#64748B"
+
+[theme.light.sidebar]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F8FAFC"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+paddingTop = "1.5rem"
+paddingBottom = "1.5rem"
+
+[theme.dark]
+primaryColor = "#2DD4BF"
+backgroundColor = "#0A1018"
+secondaryBackgroundColor = "#121B27"
+textColor = "#E6EDF5"
+borderColor = "#223044"
+dataframeBorderColor = "#223044"
+dataframeHeaderBackgroundColor = "#172231"
+dataframeHeaderTextColor = "#94A3B8"
+
+[theme.dark.sidebar]
+primaryColor = "#2DD4BF"
+backgroundColor = "#0E1621"
+secondaryBackgroundColor = "#172231"
+textColor = "#E6EDF5"
+borderColor = "#223044"
+paddingTop = "1.5rem"
+paddingBottom = "1.5rem"
