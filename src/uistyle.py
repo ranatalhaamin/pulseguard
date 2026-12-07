@@ -645,24 +645,193 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   margin: 0;
 }}
 
-/* Temporary compatibility styles for stages B, C, D until restyled */
-.card {{
-  background: var(--cardColor);
+/* Top accordions group (tight 8px gap) and global expander skin */
+.st-key-topAccordions[data-testid="stVerticalBlock"],
+.st-key-topAccordions [data-testid="stVerticalBlock"] {{
+  gap: 8px !important;
+}}
+
+[data-testid="stExpander"] {{
+  background-color: var(--cardColor) !important;
+  border: 1px solid var(--borderColor) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--cardShadow) !important;
+  overflow: hidden !important;
+}}
+
+[data-testid="stExpander"] details {{
+  border: none !important;
+  background-color: var(--cardColor) !important;
+}}
+
+[data-testid="stExpander"] summary {{
+  padding: 16px 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  transition: background-color 120ms ease-out !important;
+  list-style: none !important;
+}}
+
+[data-testid="stExpander"] summary:hover {{
+  background-color: var(--subtleColor) !important;
+}}
+
+[data-testid="stExpander"] summary > span:first-child {{
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  gap: 0 !important;
+}}
+
+[data-testid="stExpander"] summary > span > span:first-child {{
+  display: none !important;
+}}
+
+[data-testid="stExpander"] summary::after {{
+  content: "expand_more";
+  font-family: 'Material Symbols Outlined';
+  font-size: 20px;
+  line-height: 1;
+  color: var(--mutedColor);
+  transition: transform 120ms ease-out;
+  margin-left: auto;
+  flex-shrink: 0;
+}}
+
+[data-testid="stExpander"] details[open] > summary::after {{
+  transform: rotate(180deg);
+}}
+
+[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {{
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 500 !important;
+  color: var(--textColor) !important;
+  margin: 0 !important;
+}}
+
+[data-testid="stExpanderDetails"] {{
+  padding: 8px 24px 24px 24px !important;
+  border-top: 1px solid var(--borderColor) !important;
+}}
+
+[data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] li {{
+  font-size: 14px !important;
+  line-height: 22px !important;
+  color: var(--mutedColor) !important;
+}}
+
+[data-testid="stExpanderDetails"] [data-testid="stWidgetLabel"] p {{
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--mutedColor) !important;
+}}
+
+[data-testid="stNumberInput"] input {{
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums !important;
+}}
+
+/* Custom banner alerts (success, error, sidebar alert) */
+.successBanner {{
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: var(--riskLowTint);
+  border: 1px solid var(--riskLowBorder);
+  color: var(--riskLowText);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+}}
+
+.successBanner .icon {{
+  color: var(--riskLowColor);
+  font-size: 20px;
+}}
+
+.errorBanner {{
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: var(--riskHighTint);
+  border: 1px solid var(--riskHighBorder);
+  color: var(--riskHighText);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+}}
+
+.errorBanner .icon {{
+  color: var(--riskHighColor);
+  font-size: 20px;
+}}
+
+.bannerBody {{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+
+.bannerTitle {{
+  font-weight: 500;
+  margin: 0;
+}}
+
+.bannerSub {{
+  font-weight: 400;
+  margin: 0;
+}}
+
+.bannerList {{
+  margin: 4px 0 0 0;
+  padding-left: 18px;
+}}
+
+/* Summary line */
+.summaryLine {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+.summaryLevel {{
+  font-weight: 600;
+}}
+
+/* Three equal-height result cards in a single row */
+.cardsGrid {{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}}
+
+.resultCard {{
+  height: 100%;
+  background-color: var(--cardColor);
   border: 1px solid var(--borderColor);
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--cardShadow);
   box-sizing: border-box;
-}}
-
-.resultcard {{
-  min-height: 156px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 8px;
 }}
 
-.bigscore {{
+.bigScore {{
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 44px;
@@ -670,6 +839,203 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   font-weight: 700;
   letter-spacing: -1px;
   color: var(--textColor);
+  margin: 0;
+}}
+
+.cardHelper {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--mutedColor);
+  margin: 0;
+}}
+
+.levelStack {{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}}
+
+.scoreRangeText {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--textColor);
+  margin: 0;
+}}
+
+.tierLegend {{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--mutedColor);
+}}
+
+/* Risk and neutral pills */
+.riskBadge {{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 16px;
+  border-radius: 9999px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}}
+
+.riskBadgeLow {{
+  background-color: var(--riskLowTint);
+  color: var(--riskLowText);
+  border: 1px solid var(--riskLowBorder);
+}}
+
+.riskBadgeLow .icon {{
+  color: var(--riskLowColor);
+}}
+
+.riskBadgeMedium {{
+  background-color: var(--riskMediumTint);
+  color: var(--riskMediumText);
+  border: 1px solid var(--riskMediumBorder);
+}}
+
+.riskBadgeMedium .icon {{
+  color: var(--riskMediumColor);
+}}
+
+.riskBadgeHigh {{
+  background-color: var(--riskHighTint);
+  color: var(--riskHighText);
+  border: 1px solid var(--riskHighBorder);
+}}
+
+.riskBadgeHigh .icon {{
+  color: var(--riskHighColor);
+}}
+
+.neutralPill {{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 16px;
+  border-radius: 9999px;
+  background-color: var(--subtleColor);
+  color: var(--mutedColor);
+  border: 1px solid var(--borderColor);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}}
+
+/* Reusable Stitch Table Component */
+.tableSectionHead {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--textColor);
+  margin: 12px 0 2px 0;
+}}
+
+.tableSectionNote {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--mutedColor);
+  margin: 0 0 8px 0;
+}}
+
+.dataTableWrap {{
+  width: 100%;
+  background-color: var(--cardColor);
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}}
+
+.dataTable {{
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}}
+
+.dataTable thead {{
+  background-color: var(--subtleColor);
+  border-bottom: 1px solid var(--borderColor);
+}}
+
+.dataTable th {{
+  padding: 8px 16px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--mutedColor);
+  white-space: nowrap;
+}}
+
+.dataTable th.numCol {{
+  text-align: right;
+}}
+
+.dataTable tbody tr + tr {{
+  border-top: 1px solid var(--borderColor);
+}}
+
+.dataTable td {{
+  padding: 8px 16px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--textColor);
+}}
+
+.dataTable td.modelName {{
+  font-weight: 500;
+}}
+
+.dataTable td.numCol {{
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}}
+
+.tableNote {{
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--mutedColor);
+  margin: 12px 0 0 0;
+}}
+
+/* Temporary compatibility styles for stage C */
+.card {{
+  background: var(--cardColor);
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: var(--cardShadow);
+  box-sizing: border-box;
 }}
 </style>"""
     return css

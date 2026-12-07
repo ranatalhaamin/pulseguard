@@ -16,23 +16,16 @@ def checkState(at, label):
     allInfo = "\n".join(i.value for i in at.info)
     allSucc = "\n".join(s.value for s in at.success)
     allErr = "\n".join(e.value for e in at.error)
-    hasDisclaimer = "research" in (allMd + allHtml + allCap + allWarn).lower()
+    combinedText = allMd + "\n" + allHtml
+    hasDisclaimer = "research" in (combinedText + allCap + allWarn).lower()
     print("hasDisclaimer:", hasDisclaimer)
-    if at.success:
-        print("success:", [s.value for s in at.success])
-    if at.warning:
-        print("warning:", [w.value for w in at.warning])
-    if at.info:
-        print("info:", [i.value for i in at.info])
-    if at.error:
-        print("error:", [e.value for e in at.error])
     return {
-        "md": allMd,
+        "md": combinedText,
         "cap": allCap,
-        "warn": allWarn,
-        "info": allInfo,
-        "succ": allSucc,
-        "err": allErr,
+        "warn": combinedText + "\n" + allWarn,
+        "info": combinedText + "\n" + allInfo,
+        "succ": combinedText + "\n" + allSucc,
+        "err": combinedText + "\n" + allErr,
         "hasDisclaimer": hasDisclaimer,
     }
 

@@ -13,19 +13,27 @@ from src.explain import getBooster, getShapValues, topReasons
 from src.features import addWindowFeatures
 from src.newrecord import checkrecord, makesample, preparerecord, scorerecord
 from src.uiparts import (
+    buildAmberAlertBanner,
     buildBrandHeader,
+    buildErrorBanner,
     buildIcon,
     buildIculosBanner,
     buildInfoNoteBanner,
     buildPageFooter,
     buildPageHero,
     buildResearchBanner,
+    buildResultCards,
+    buildRiskBadge,
     buildSearchHelper,
     buildSidebarFooter,
     buildSidebarInfoBox,
     buildSliderHead,
     buildSliderRange,
     buildStatusPill,
+    buildSuccessBanner,
+    buildSummaryLine,
+    buildTableHtml,
+    safeText,
 )
 from src.uistyle import getThemeTokens, injectStyles
 
@@ -105,12 +113,6 @@ def findLevel(score, tiers):
     if score >= tiers["medium"]:
         return "Medium"
     return "Low"
-
-
-def badge(level):
-    text, back, line = c[level]
-    return ("<span class='pill' style='padding:6px 14px;background:" + back + ";color:" + text
-            + ";border:1px solid " + line + "'>" + icon(levelIcons[level]) + level.upper() + "</span>")
 
 
 def chartLayout(height):
@@ -263,11 +265,13 @@ def prepareCustomStay(cleanTable, medians):
 
 
 # shared header banner and limitations expander kept visible in every mode
-def renderHeader():
+def renderHeader(includeTopGroup=True):
     st.html(buildPageHero())
     st.html(buildResearchBanner())
-    with st.expander("Read before use", expanded=False):
-        st.markdown("\n".join("- " + line for line in buildReadBeforeUse()))
+    if includeTopGroup:
+        with st.container(key="topAccordions"):
+            with st.expander("Read before use", expanded=False):
+                st.markdown("\n".join("- " + line for line in buildReadBeforeUse()))
 
 
 # shared what-if panel limited to config.limits
@@ -290,36 +294,6 @@ def renderWhatIf(stay, originalRow, recordKey):
             stay.loc[stay.index[-1], vital] = newValue
     edited = any(float(stay.iloc[-1][vital]) != float(originalRow[vital]) for vital in vitals)
     return stay, edited
-
-
-# shared three result cards
-def renderCards(score, level, hour, tiers, labelText, labelNote):
-    mediumText = format(tiers["medium"], ".2f")
-    highText = format(tiers["high"], ".2f")
-    first, second, third = st.columns(3)
-    first.markdown(
-        "<div class='card resultcard'><div class='cardlabel'><span>Risk score (0 to 1)</span>" + icon("analytics")
-        + "</div><div class='bigscore'>" + format(score, ".3f") + "</div>"
-        "<div class='cardnote'>Model ranking score at Hour " + str(hour) + " (not a probability)</div></div>",
-        unsafe_allow_html=True)
-    second.markdown(
-        "<div class='card resultcard'><div class='cardlabel'><span>Risk level</span>" + icon("shield") + "</div>"
-        "<div class='levelrow'>" + badge(level) + "<span class='cardnote' style='margin:0'>"
-        + ("Score &ge; " + highText if level == "High" else
-           "Score " + mediumText + " to " + highText if level == "Medium" else "Score &lt; " + mediumText)
-        + "</span></div><div class='legendrow'>"
-        "<span style='color:" + c["Low"][2] + "'>" + icon("check_circle") + " <span style='color:" + c["muted"]
-        + "'>Low &lt; " + mediumText + "</span></span>"
-        "<span style='color:" + c["Medium"][2] + "'>" + icon("warning") + " <span style='color:" + c["muted"]
-        + "'>Med " + mediumText + "–" + highText + "</span></span>"
-        "<span style='color:" + c["High"][2] + "'>" + icon("error") + " <span style='color:" + c["muted"]
-        + "'>High &ge; " + highText + "</span></span></div></div>",
-        unsafe_allow_html=True)
-    third.markdown(
-        "<div class='card resultcard'><div class='cardlabel'><span>Dataset label at this hour</span>" + icon("dataset")
-        + "</div><div class='levelrow'><span class='pill' style='padding:6px 12px;background:" + c["pill"]
-        + ";color:" + c["pillText"] + "'>" + icon("fact_check") + labelText + "</span></div>"
-        "<div class='cardnote'>" + labelNote + "</div></div>", unsafe_allow_html=True)
 
 
 # shared risk score chart and vital trend chart
@@ -365,10 +339,10 @@ def renderCharts(hours, scores, featureTable, tiers, chartKey, firstLabelHour, l
         riskFigure.update_yaxes(range=[0, 1], title=dict(text="Risk score", font=dict(color=c["muted"])))
         st.plotly_chart(riskFigure, width="stretch", config=chartConfig)
         if isCustom:
-            st.info(buildChartBanner(firstHighHour, None, False))
+            st.html(buildInfoNoteBanner(buildChartBanner(firstHighHour, None, False)))
             st.caption("Custom record: no sepsis label is available. Early alarms are not all true warnings.")
         else:
-            st.info(buildChartBanner(firstHighHour, firstLabelHour, labelVisible))
+            st.html(buildInfoNoteBanner(buildChartBanner(firstHighHour, firstLabelHour, labelVisible)))
             st.caption("Selected test set example, not typical performance. Early alarms are not all true warnings. "
                        "SepsisLabel starts 6 hours before clinical onset.")
 
@@ -445,22 +419,14 @@ def renderShapCard(reasons, hour):
 # shared output flow for validated custom records (Upload CSV or Manual entry)
 def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordKey, medians, model, booster, featureNames, tiers, sliderSlot, infoSlot, modeChoice):
     if warningsList:
-        st.warning("\n".join("- " + w for w in warningsList))
+        st.html(buildAmberAlertBanner(warningsList))
     if len(cleanTable) < 6:
-        st.info("This record has fewer than 6 hours. The 6-hour window features are based on limited history.")
+        st.html(buildInfoNoteBanner("This record has fewer than 6 hours. The 6-hour window features are based on limited history."))
 
-    st.success(str(len(cleanTable)) + " hours loaded. " + str(fillInfo["ffill"])
-               + " values filled by last known value, " + str(fillInfo["median"]) + " by training median.")
-
-    # score all hours once to report the highest risk level reached across the record
-    fullFeatures, _ = preparerecord(cleanTable)
-    fullScored = scorerecord(fullFeatures)
-    peakIdx = int(fullScored["score"].idxmax())
-    peakLevel = str(fullScored.loc[peakIdx, "level"])
-    peakHour = int(fullScored.loc[peakIdx, "hour"])
-
-    st.warning("This model relies heavily on hours since ICU admission (ICULOS). Treat early-stay alerts with extra caution.")
-    st.info("Highest risk level reached: " + peakLevel + " at hour " + str(peakHour) + ".")
+    st.html(buildSuccessBanner(
+        str(len(cleanTable)) + " hours loaded. " + str(fillInfo["ffill"])
+        + " values filled by last known value, " + str(fillInfo["median"]) + " by training median."
+    ))
 
     stayAllCustom = prepareCustomStay(cleanTable, medians)
     lastCustomHour = len(stayAllCustom) - 1
@@ -492,6 +458,10 @@ def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordK
     scores = model.predict_proba(featureTable[featureNames])[:, 1]
     score = float(scores[-1])
     level = findLevel(score, tiers)
+    peakIdx = int(np.argmax(scores))
+    peakLevel = findLevel(float(scores[peakIdx]), tiers)
+    peakHour = int(featureTable["hour"].iloc[peakIdx])
+
     row = featureTable[featureNames].iloc[[-1]]
     values, start = getShapValues(booster, row)
     reasons = topReasons(values[0], row.iloc[0], 8)
@@ -499,10 +469,10 @@ def renderCustomResults(cleanTable, warningsList, fillInfo, recordLabel, recordK
     labelNote = "Custom record has no true sepsis label."
     if edited:
         labelNote += " Vitals were edited, so the score is a what if."
-    renderCards(score, level, customHour, tiers, "Not available", labelNote)
-    st.write("")
+    st.html(buildSummaryLine(peakLevel, peakHour))
+    st.html(buildResultCards(score, level, customHour, tiers, "Not available", labelNote, True))
+    st.html(buildIculosBanner())
     renderCharts(list(featureTable["hour"]), scores, featureTable, tiers, recordKey, None, False, True)
-    st.write("")
     renderShapCard(reasons, customHour)
 
 
@@ -567,7 +537,7 @@ if isTestMode:
                 st.session_state["selectedPatient"] = matchedId
                 st.session_state["hour" + matchedId] = 0
         else:
-            st.sidebar.warning("Patient not found in the test set (3,051 patients).")
+            st.sidebar.html(buildAmberAlertBanner(["Patient not found in the test set (3,051 patients)."]))
     else:
         st.session_state["lastSearchId"] = ""
 
@@ -622,16 +592,23 @@ if isTestMode:
     sidebarInfoSlot.html(buildSidebarInfoBox(modeChoice, hour))
     statusPillSlot.html(buildStatusPill("Patient " + patientId + " · Hour " + str(hour)))
 
-    renderHeader()
-
-    stay = stayAll.iloc[: hour + 1].copy()
-    originalRow = stayAll.iloc[hour]
-    stay, edited = renderWhatIf(stay, originalRow, patientId + str(hour))
+    st.html(buildPageHero())
+    st.html(buildResearchBanner())
+    with st.container(key="topAccordions"):
+        with st.expander("Read before use", expanded=False):
+            st.markdown("\n".join("- " + line for line in buildReadBeforeUse()))
+        stay = stayAll.iloc[: hour + 1].copy()
+        originalRow = stayAll.iloc[hour]
+        stay, edited = renderWhatIf(stay, originalRow, patientId + str(hour))
 
     featureTable = addWindowFeatures(stay)
     scores = model.predict_proba(featureTable[featureNames])[:, 1]
     score = float(scores[-1])
     level = findLevel(score, tiers)
+    peakIdx = int(np.argmax(scores))
+    peakLevel = findLevel(float(scores[peakIdx]), tiers)
+    peakHour = int(featureTable["hour"].iloc[peakIdx])
+
     row = featureTable[featureNames].iloc[[-1]]
     values, start = getShapValues(booster, row)
     reasons = topReasons(values[0], row.iloc[0], 8)
@@ -646,140 +623,159 @@ if isTestMode:
     if edited:
         labelNote += " Vitals were edited, so the score is a what if."
 
-    renderCards(score, level, hour, tiers, labelText, labelNote)
-    st.write("")
+    st.html(buildSummaryLine(peakLevel, peakHour))
+    st.html(buildResultCards(score, level, hour, tiers, labelText, labelNote, False))
+    st.html(buildIculosBanner())
 
     firstLabelHour = int(stayAll.loc[stayAll[target] == 1, "hour"].iloc[0]) if len(sickHours) > 0 else None
     labelVisible = (firstLabelHour is not None) and (firstLabelHour <= hour)
     renderCharts(list(featureTable["hour"]), scores, featureTable, tiers, patientId, firstLabelHour, labelVisible, False)
-    st.write("")
     renderShapCard(reasons, hour)
-    st.write("")
 
-    # ---------- how reliable ----------
-    with st.expander("How reliable are the levels?", expanded=False, icon=":material/fact_check:"):
+    # ---------- how reliable (open by default) ----------
+    with st.expander("How reliable are the levels?", expanded=True):
         tierFile = os.path.join(outputsDir, "risktiers.csv")
         highRate = ""
         if os.path.exists(tierFile):
             reliability = pd.read_csv(tierFile)
-            body = ""
+            bodyRows = ""
             for r in reliability.itertuples():
-                textColor = c[r.tier][0]
-                body += ("<tr><td style='font-weight:700;color:" + textColor + "'>" + str(r.tier)
-                         + "</td><td class='num'>" + format(float(r.shareOfHours), ".1f") + "%</td><td class='num'>"
-                         + format(float(r.sepsisRate), ".2f") + "%</td></tr>")
-                if r.tier == "High":
+                tierName = str(r.tier)
+                bodyRows += (
+                    "<tr><td>" + buildRiskBadge(tierName, iconSize=16) + "</td>"
+                    "<td class='numCol'>" + format(float(r.shareOfHours), ".1f") + "%</td>"
+                    "<td class='numCol'>" + format(float(r.sepsisRate), ".2f") + "%</td></tr>"
+                )
+                if tierName == "High":
                     highRate = format(float(r.sepsisRate), ".2f") + "%"
-            st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:0 0 8px 0'>Results on the sealed "
-                        "test data.</p><table class='reltable'><thead><tr><th>Level</th><th>Share of hours</th>"
-                        "<th>Sepsis hours inside the level</th></tr></thead><tbody>" + body + "</tbody></table>",
-                        unsafe_allow_html=True)
+            st.html(
+                "<p class='tableSectionNote'>Results on the sealed test data.</p>"
+                + buildTableHtml(
+                    ["Level", "Share of hours", "Sepsis hours inside the level"],
+                    {1, 2},
+                    bodyRows,
+                )
+            )
         sentence = "Most High alarms are still false alarms"
         if highRate:
             sentence += ": only " + highRate + " of hours in the High level are sepsis hours"
-        st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin-top:12px'>" + sentence
-                    + ". Medium catches about 60 percent of sepsis hours on validation data. This tool can support "
-                    "a clinician, never replace one.</p>", unsafe_allow_html=True)
+        st.html(
+            "<p class='tableNote'>" + safeText(sentence)
+            + ". Medium catches about 60 percent of sepsis hours on validation data. This tool can support "
+            "a clinician, never replace one.</p>"
+        )
 
-    st.write("")
+    # ---------- model performance (collapsed by default) ----------
+    def renderStyledTable(titleText, noteText, headers, numericCols, rowsHtml):
+        st.html(
+            "<p class='tableSectionHead'>" + safeText(titleText) + "</p>"
+            "<p class='tableSectionNote'>" + safeText(noteText) + "</p>"
+            + buildTableHtml(headers, numericCols, rowsHtml)
+        )
 
-    # ---------- model performance ----------
-    def htmlTable(titleText, noteText, headers, rowsHtml):
-        headHtml = "".join("<th>" + h + "</th>" for h in headers)
-        return ("<p style='font-size:14px;font-weight:600;color:" + c["text"] + ";margin:14px 0 2px 0'>"
-                + titleText + "</p><p style='font-size:13px;color:" + c["muted"] + ";margin:0 0 8px 0'>"
-                + noteText + "</p><div style='overflow-x:auto'><table class='reltable'><thead><tr>"
-                + headHtml + "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>")
-
-    with st.expander("Model performance", expanded=False, icon=":material/monitoring:"):
+    with st.expander("Model performance", expanded=False):
         valFile = os.path.join(outputsDir, "validationdetails.csv")
         if os.path.exists(valFile):
             valTable = pd.read_csv(valFile)
             valRows = ""
             for r in valTable.itertuples():
-                valRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
-                            + format(float(r.alarmLevel), ".3f") + "</td><td class='num'>"
-                            + format(float(r.accuracy), ".4f") + "</td><td class='num'>"
-                            + format(float(r.precision), ".4f") + "</td><td class='num'>"
-                            + format(float(r.recall), ".4f") + "</td><td class='num'>"
-                            + format(float(r.f1), ".4f") + "</td><td class='num'>"
-                            + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
-                            + format(float(r.prAuc), ".4f") + "</td><td class='num'>"
-                            + format(int(r.tn), ",") + " / " + format(int(r.fp), ",") + " / "
-                            + format(int(r.fn), ",") + " / " + format(int(r.tp), ",") + "</td></tr>")
-            st.markdown(htmlTable(
+                valRows += (
+                    "<tr><td class='modelName'>" + safeText(r.model) + "</td>"
+                    "<td class='numCol'>" + format(float(r.alarmLevel), ".3f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.accuracy), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.precision), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.recall), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.f1), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.rocAuc), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.prAuc), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(int(r.tn), ",") + " / " + format(int(r.fp), ",") + " / "
+                    + format(int(r.fn), ",") + " / " + format(int(r.tp), ",") + "</td></tr>"
+                )
+            renderStyledTable(
                 "Validation results — 3 models (threshold tuning split)",
                 "Validation set (3,050 patients, 117,473 hours). Alarm levels were chosen on this split only.",
                 ["Model", "Alarm cut", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "TN / FP / FN / TP"],
-                valRows), unsafe_allow_html=True)
+                {1, 2, 3, 4, 5, 6, 7, 8},
+                valRows,
+            )
 
         timeFile = os.path.join(outputsDir, "timecheck.csv")
         if os.path.exists(timeFile):
             timeTable = pd.read_csv(timeFile)
             timeRows = ""
             for r in timeTable.itertuples():
-                timeRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
-                             + str(int(r.features)) + "</td><td class='num'>"
-                             + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
-                             + format(float(r.prAuc), ".4f") + "</td></tr>")
-            st.markdown(htmlTable(
+                timeRows += (
+                    "<tr><td class='modelName'>" + safeText(r.model) + "</td>"
+                    "<td class='numCol'>" + str(int(r.features)) + "</td>"
+                    "<td class='numCol'>" + format(float(r.rocAuc), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.prAuc), ".4f") + "</td></tr>"
+                )
+            renderStyledTable(
                 "Validation results — ICULOS check (validation split only)",
                 "Compares the saved XGBoost against a temporary XGBoost without ICULOS and a simple ICULOS-only model on validation data.",
                 ["Model", "Features", "ROC-AUC", "PR-AUC"],
-                timeRows), unsafe_allow_html=True)
+                {1, 2, 3},
+                timeRows,
+            )
 
         testPerfFile = os.path.join(outputsDir, "testscores.csv")
         if os.path.exists(testPerfFile):
             testPerfTable = pd.read_csv(testPerfFile)
             testRows = ""
             for r in testPerfTable.itertuples():
-                testRows += ("<tr><td><strong>" + str(r.model) + "</strong></td><td class='num'>"
-                             + format(float(r.alarmLevel), ".3f") + "</td><td class='num'>"
-                             + format(float(r.accuracy), ".4f") + "</td><td class='num'>"
-                             + format(float(r.precision), ".4f") + "</td><td class='num'>"
-                             + format(float(r.recall), ".4f") + "</td><td class='num'>"
-                             + format(float(r.f1), ".4f") + "</td><td class='num'>"
-                             + format(float(r.rocAuc), ".4f") + "</td><td class='num'>"
-                             + format(float(r.prAuc), ".4f") + "</td><td class='num'>"
-                             + format(float(r.sepsisPatientsCaught) * 100, ".1f") + "%</td><td class='num'>"
-                             + format(float(r.normalPatientsAlarmed) * 100, ".1f") + "%</td></tr>")
-            st.markdown(htmlTable(
+                testRows += (
+                    "<tr><td class='modelName'>" + safeText(r.model) + "</td>"
+                    "<td class='numCol'>" + format(float(r.alarmLevel), ".3f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.accuracy), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.precision), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.recall), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.f1), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.rocAuc), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.prAuc), ".4f") + "</td>"
+                    "<td class='numCol'>" + format(float(r.sepsisPatientsCaught) * 100, ".1f") + "%</td>"
+                    "<td class='numCol'>" + format(float(r.normalPatientsAlarmed) * 100, ".1f") + "%</td></tr>"
+                )
+            renderStyledTable(
                 "Test results — 3 models (sealed test set)",
                 "Sealed test set (3,051 patients, 118,675 hours). Thresholds from validation were applied unchanged.",
                 ["Model", "Alarm cut", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "Sepsis caught", "Normal alarmed"],
-                testRows), unsafe_allow_html=True)
+                {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                testRows,
+            )
 
         leadFile = os.path.join(outputsDir, "leadtime.csv")
         if os.path.exists(leadFile):
             leadTable = pd.read_csv(leadFile)
             leadRows = ""
             for r in leadTable.itertuples():
-                textColor = c[r.threshold][0]
-                leadRows += ("<tr><td style='font-weight:700;color:" + textColor + "'>" + str(r.threshold)
-                             + "</td><td class='num'>" + format(float(r.cut), ".4f") + "</td><td class='num'>"
-                             + str(int(r.labelledAtStart)) + "</td><td class='num'>"
-                             + str(int(r.alarmedBefore)) + "</td><td class='num'>"
-                             + str(int(r.alarmedAtOrAfter)) + "</td><td class='num'>"
-                             + str(int(r.neverAlarmed)) + "</td><td class='num'>"
-                             + str(round(float(r.medianWarning), 1)) + "h (" + str(int(r.minWarning))
-                             + "–" + str(int(r.maxWarning)) + "h)</td><td class='num'>"
-                             + str(int(r.over48HoursEarly)) + "</td><td class='num'>"
-                             + format(float(r.normalPatientsAlarmedShare) * 100, ".2f") + "%</td></tr>")
-            st.markdown(htmlTable(
+                leadRows += (
+                    "<tr><td>" + buildRiskBadge(str(r.threshold), iconSize=16) + "</td>"
+                    "<td class='numCol'>" + format(float(r.cut), ".4f") + "</td>"
+                    "<td class='numCol'>" + str(int(r.labelledAtStart)) + "</td>"
+                    "<td class='numCol'>" + str(int(r.alarmedBefore)) + "</td>"
+                    "<td class='numCol'>" + str(int(r.alarmedAtOrAfter)) + "</td>"
+                    "<td class='numCol'>" + str(int(r.neverAlarmed)) + "</td>"
+                    "<td class='numCol'>" + str(round(float(r.medianWarning), 1)) + "h ("
+                    + str(int(r.minWarning)) + "–" + str(int(r.maxWarning)) + "h)</td>"
+                    "<td class='numCol'>" + str(int(r.over48HoursEarly)) + "</td>"
+                    "<td class='numCol'>" + format(float(r.normalPatientsAlarmedShare) * 100, ".2f") + "%</td></tr>"
+                )
+            renderStyledTable(
                 "Test results — Alarm lead time for sepsis patients (XGBoost, sealed test set)",
                 "Out of 293 test sepsis patients, those already labelled 1 at their first hour are counted separately; timing covers the remaining 265 patients.",
                 ["Level", "Cut", "At start", "Early", "At/after", "Never", "Early median (min–max)", "Over 48h early", "Normal alarmed"],
-                leadRows), unsafe_allow_html=True)
-            st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:8px 0 6px 0'>"
-                        "Note: Early alarms are not all true warnings (some occur over 48 hours early or on non-sepsis stays), "
-                        "and SepsisLabel starts 6 hours before clinical sepsis onset.</p>", unsafe_allow_html=True)
+                {1, 2, 3, 4, 5, 6, 7, 8},
+                leadRows,
+            )
+            st.html(
+                "<p class='tableNote'>Note: Early alarms are not all true warnings (some occur over 48 hours early or on non-sepsis stays), "
+                "and SepsisLabel starts 6 hours before clinical sepsis onset.</p>"
+            )
 
-        st.markdown("<p style='font-size:13px;color:" + c["muted"] + ";margin:6px 0 16px 0'>"
-                    "Accuracy is misleading here. Always predicting no sepsis would score about 97.9% on validation and 97.6% on test.</p>",
-                    unsafe_allow_html=True)
-
-        st.markdown("<p style='font-size:14px;font-weight:600;color:" + c["text"] + ";margin:16px 0 8px 0'>"
-                    "Test results — Evaluation curves and global SHAP importance</p>", unsafe_allow_html=True)
+        st.html(
+            "<p class='tableNote'>Accuracy is misleading here. Always predicting no sepsis would score about 97.9% on validation and 97.6% on test.</p>"
+            "<p class='tableSectionHead'>Test results — Evaluation curves and global SHAP importance</p>"
+        )
         leftPlot, rightPlot = st.columns(2)
         rocPath = os.path.join(outputsDir, "roccurves.png")
         if os.path.exists(rocPath):
@@ -825,18 +821,25 @@ elif modeChoice == "Upload CSV":
     uploadedFile = st.file_uploader("Upload patient CSV (max 2 MB)", type=["csv"], key="csvUpload")
     if uploadedFile is not None:
         if uploadedFile.size > 2 * 1024 * 1024:
-            st.error("File is larger than 2 MB. Please upload a CSV file under 2 MB.")
+            st.html(buildErrorBanner("File is larger than 2 MB", "Please upload a CSV file under 2 MB."))
         else:
             try:
                 rawTable = readCsvBytes(uploadedFile.getvalue())
             except Exception:
-                st.error("Could not read this file as a valid CSV. Check that it uses comma-separated columns.")
+                st.html(buildErrorBanner(
+                    "Could not read this file as a valid CSV",
+                    "Check that it uses comma-separated columns."
+                ))
                 rawTable = None
 
             if rawTable is not None:
                 cleanTable, recordErrors, recordWarnings = checkrecord(rawTable)
                 if recordErrors:
-                    st.error("Please fix these issues in your CSV file:\n" + "\n".join("- " + err for err in recordErrors))
+                    st.html(buildErrorBanner(
+                        "Please fix these issues in your CSV file:",
+                        "Check the template headers and re-upload your CSV file.",
+                        recordErrors,
+                    ))
                 else:
                     _, fillInfo = preparerecord(cleanTable)
                     statusPillSlot.html(buildStatusPill("Custom CSV · " + str(len(cleanTable)) + " rows"))
@@ -868,7 +871,11 @@ else:
         cleanTable, recordErrors, recordWarnings = checkrecord(editedTable)
         if recordErrors:
             st.session_state.pop("manualScored", None)
-            st.error("Please fix these issues in your table:\n" + "\n".join("- " + err for err in recordErrors))
+            st.html(buildErrorBanner(
+                "Please fix these issues in your table:",
+                "Review each row against the required column rules.",
+                recordErrors,
+            ))
         else:
             _, fillInfo = preparerecord(cleanTable)
             st.session_state["manualScored"] = {
