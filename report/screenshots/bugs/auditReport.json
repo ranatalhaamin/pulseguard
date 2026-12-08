@@ -1,0 +1,277 @@
+{
+  "findings": [
+    {
+      "area": "InitialLoad",
+      "status": "OK",
+      "detail": "Initial render 0.72s, status=200",
+      "shot": ""
+    },
+    {
+      "area": "SearchP000203",
+      "status": "OK",
+      "detail": "statusPill='Patient p000203 \u00b7 Hour 0' in 1.52s",
+      "shot": ""
+    },
+    {
+      "area": "WhatIfEdit",
+      "status": "OK",
+      "detail": "HR edited -> score changed 0.348 -> 0.454",
+      "shot": ""
+    },
+    {
+      "area": "UnknownPatientSearch",
+      "status": "OK",
+      "detail": "sidebar alert=['warning\\n\\nPatient not found in the test set (3,051 patients).']",
+      "shot": ""
+    },
+    {
+      "area": "PatientGroupSwitch",
+      "status": "OK",
+      "detail": "Did-not-develop pill='Patient p000010 \u00b7 Hour 22'",
+      "shot": ""
+    },
+    {
+      "area": "LightFontAndContrast",
+      "status": "OK",
+      "detail": "fonts=['Source Sans:100 900', 'Inter:400', 'Inter:500', 'Inter:600', 'Inter:700', 'JetBrains Mono:400', 'JetBrains Mono:500', 'JetBrains Mono:700', 'Material Symbols Outlined:100 700'], icons=[{'text': 'science', 'w': 20, 'font': '\"Material Symbols Outlined\"'}, {'text': 'check_circle', 'w': 18, 'font': '\"Material Symbols Outlined\"'}, {'text': 'error', 'w': 18, 'font': '\"Material Symbols Outlined\"'}], lowContrast={}",
+      "shot": ""
+    },
+    {
+      "area": "ModeClick_Upload CSV",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_UploadCSV.png"
+    },
+    {
+      "area": "DownloadTemplate",
+      "status": "OK",
+      "detail": "Downloaded samplerecord.csv (498 bytes)",
+      "shot": ""
+    },
+    {
+      "area": "DropzoneClickTest",
+      "status": "OK",
+      "detail": "clickable=True, innerText='', dom={'dzRect': {'w': 1026, 'h': 156}, 'inpRect': {'w': 0, 'h': 0, 'pointerEvents': 'auto'}, 'centerHitTag': 'DIV.st-emotion-cache-kt79cc euud7oh5', 'dzBefore': '\"upload_file\"', 'instrBefore': '\"Drag and drop file here, or click to browse\"', 'instrAfter': '\"Max 2 MB, CSV only\"', 'dzPointerEvents': 'auto'}",
+      "shot": ""
+    },
+    {
+      "area": "UploadSampleCsv",
+      "status": "OK",
+      "detail": "state={'exc': [], 'succ': 'check_circle\\n\\n12 hours loaded. 3 values filled by last known value, 1 by training median.', 'err': '', 'cards': 3, 'shap': 8, 'pill': 'Custom CSV \u00b7 12 rows', 'hasFirstPos': False, 'hasSlider': 1}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_missingCol",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: Resp.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_extraCol",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nUnexpected column: ExtraCol.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_outOfRange",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nRow 1, HR: 999 is outside 20 to 250.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_textInNum",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': \"error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nRow 1, HR: 'abc' is not a number.\", 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_emptyFile",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: ICULOS.\\nMissing required column: Age.\\nMissing required column: Gender.\\nMissing required column: HR.\\nMissing required column: O2Sat.\\nMissing required column: Temp.\\nMissing required column: SBP.\\nMissing required column: MAP.\\nMissing required column: DBP.\\nMissing required column: Resp.\\nPlus 1 more errors.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_headerOnly",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nRecord has 0 rows. Enter between 1 and 336 rows.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_oneRow",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': '', 'succ': 'check_circle\\n\\n1 hours loaded. 0 values filled by last known value, 0 by training median.', 'cards': 3, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_fakeBinaryCsv",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: ICULOS.\\nMissing required column: Age.\\nMissing required column: Gender.\\nMissing required column: HR.\\nMissing required column: O2Sat.\\nMissing required column: Temp.\\nMissing required column: SBP.\\nMissing required column: MAP.\\nMissing required column: DBP.\\nMissing required column: Resp.\\nPlus 1 more errors.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_txtFile",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: ICULOS.\\nMissing required column: Age.\\nMissing required column: Gender.\\nMissing required column: HR.\\nMissing required column: O2Sat.\\nMissing required column: Temp.\\nMissing required column: SBP.\\nMissing required column: MAP.\\nMissing required column: DBP.\\nMissing required column: Resp.\\nPlus 1 more errors.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_xlsxFile",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: ICULOS.\\nMissing required column: Age.\\nMissing required column: Gender.\\nMissing required column: HR.\\nMissing required column: O2Sat.\\nMissing required column: Temp.\\nMissing required column: SBP.\\nMissing required column: MAP.\\nMissing required column: DBP.\\nMissing required column: Resp.\\nPlus 1 more errors.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_over2mb",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nRecord has 60000 rows. Maximum allowed is 336 rows.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_reorderedCols",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': '', 'succ': 'check_circle\\n\\n2 hours loaded. 0 values filled by last known value, 0 by training median.', 'cards': 3, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "UploadCase_lowerHeader",
+      "status": "OBS",
+      "detail": "res={'exc': [], 'err': 'error\\n\\nPlease fix these issues in your CSV file:\\n\\nCheck the template headers and re-upload your CSV file.\\n\\nMissing required column: ICULOS.\\nMissing required column: Age.\\nMissing required column: Gender.\\nMissing required column: HR.\\nMissing required column: O2Sat.\\nMissing required column: Temp.\\nMissing required column: SBP.\\nMissing required column: MAP.\\nMissing required column: DBP.\\nMissing required column: Resp.\\nPlus 10 more errors.', 'succ': '', 'cards': 0, 'uploaderErr': '', 'stErr': []}",
+      "shot": ""
+    },
+    {
+      "area": "ModeClick_Test patient",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_Testpatient.png"
+    },
+    {
+      "area": "ModeClick_Upload CSV",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_UploadCSV.png"
+    },
+    {
+      "area": "UploadModeSwitchState",
+      "status": "OBS",
+      "detail": "after Test patient -> Upload CSV: {'cards': 0, 'pill': 'Custom CSV \u00b7 Upload'}",
+      "shot": ""
+    },
+    {
+      "area": "ModeClick_Manual entry",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_Manualentry.png"
+    },
+    {
+      "area": "ManualEntryDefaultScore",
+      "status": "OK",
+      "detail": "state={'exc': [], 'cards': 3, 'succ': 'check_circle\\n\\n6 hours loaded. 2 values filled by last known value, 1 by training median.', 'shap': 8, 'pill': 'Custom entry \u00b7 6 rows'}",
+      "shot": ""
+    },
+    {
+      "area": "ModeClick_Test patient",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_Testpatient.png"
+    },
+    {
+      "area": "ThemeSettingsMenu",
+      "status": "BUG",
+      "detail": "Exception clicking Settings theme: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_text(\"Settings\")\n",
+      "shot": "themeSettingsMenuError.png"
+    },
+    {
+      "area": "Theme_UrlDark_Test",
+      "status": "OK",
+      "detail": "scheme=light, appBg=rgb(10, 16, 24), rootVars={'--pageColor': '#0A1018', '--cardColor': '#121B27', '--sidebarColor': '#0E1621', '--textColor': '#E6EDF5', '--mutedColor': '#94A3B8', '--primaryColor': '#2DD4BF'}, lowContrast={}",
+      "shot": "theme_UrlDark_Test.png"
+    },
+    {
+      "area": "ModeClick_Upload CSV",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_UploadCSV.png"
+    },
+    {
+      "area": "Theme_UrlDark_Upload",
+      "status": "OK",
+      "detail": "appBg=rgb(10, 16, 24), lowContrast={}",
+      "shot": "theme_UrlDark_Upload.png"
+    },
+    {
+      "area": "ModeClick_Manual entry",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_Manualentry.png"
+    },
+    {
+      "area": "Theme_UrlDark_Manual",
+      "status": "OK",
+      "detail": "appBg=rgb(10, 16, 24), lowContrast={}",
+      "shot": "theme_UrlDark_Manual.png"
+    },
+    {
+      "area": "Theme_UrlLight_Test",
+      "status": "OK",
+      "detail": "scheme=dark, appBg=rgb(244, 247, 250), rootVars={'--pageColor': '#F4F7FA', '--cardColor': '#FFFFFF', '--sidebarColor': '#FFFFFF', '--textColor': '#0F172A', '--mutedColor': '#64748B', '--primaryColor': '#0F766E'}, lowContrast={}",
+      "shot": "theme_UrlLight_Test.png"
+    },
+    {
+      "area": "Theme_SystemDark_Test",
+      "status": "OK",
+      "detail": "scheme=dark, appBg=rgb(10, 16, 24), rootVars={'--pageColor': '#0A1018', '--cardColor': '#121B27', '--sidebarColor': '#0E1621', '--textColor': '#E6EDF5', '--mutedColor': '#94A3B8', '--primaryColor': '#2DD4BF'}, lowContrast={}",
+      "shot": "theme_SystemDark_Test.png"
+    },
+    {
+      "area": "ModeClick_Upload CSV",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_UploadCSV.png"
+    },
+    {
+      "area": "Theme_SystemDark_Upload",
+      "status": "OK",
+      "detail": "appBg=rgb(10, 16, 24), lowContrast={}",
+      "shot": "theme_SystemDark_Upload.png"
+    },
+    {
+      "area": "ModeClick_Manual entry",
+      "status": "BUG",
+      "detail": "Click intercepted/failed: Locator.click: Timeout 2500ms exceeded.",
+      "shot": "bugModeClickBlocked_Manualentry.png"
+    },
+    {
+      "area": "Theme_SystemDark_Manual",
+      "status": "OK",
+      "detail": "appBg=rgb(10, 16, 24), lowContrast={}",
+      "shot": "theme_SystemDark_Manual.png"
+    },
+    {
+      "area": "Theme_SystemLight_Test",
+      "status": "OK",
+      "detail": "scheme=light, appBg=rgb(244, 247, 250), rootVars={'--pageColor': '#F4F7FA', '--cardColor': '#FFFFFF', '--sidebarColor': '#FFFFFF', '--textColor': '#0F172A', '--mutedColor': '#64748B', '--primaryColor': '#0F766E'}, lowContrast={}",
+      "shot": "theme_SystemLight_Test.png"
+    },
+    {
+      "area": "Viewport_1280x900",
+      "status": "OK",
+      "detail": "overflow={'docW': 1280, 'cliW': 1280, 'mainW': 980, 'mainCliW': 980}",
+      "shot": "viewport_1280x900.png"
+    },
+    {
+      "area": "Viewport_1024x768",
+      "status": "OK",
+      "detail": "overflow={'docW': 1024, 'cliW': 1024, 'mainW': 724, 'mainCliW': 724}",
+      "shot": "viewport_1024x768.png"
+    },
+    {
+      "area": "Viewport_390x844",
+      "status": "BUG",
+      "detail": "overflow={'docW': 390, 'cliW': 390, 'mainW': 401, 'mainCliW': 390}",
+      "shot": "viewport_390x844.png"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": []
+}
