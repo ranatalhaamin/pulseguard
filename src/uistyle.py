@@ -104,11 +104,13 @@ def formatCssBlock(selector, tokens):
     return selector + " {\n" + "\n".join(lines) + "\n}"
 
 
-# Build the complete CSS stylesheet for PulseGuard
+# Build CSS custom property declarations and live theme sync stylesheet for PulseGuard
 def buildStylesheet(themeMode):
     lightVars = formatCssBlock(":root", lightTokens)
     darkMediaVars = "@media (prefers-color-scheme: dark) {\n" + formatCssBlock(":root", darkTokens) + "\n}"
     explicitVars = formatCssBlock(":root", darkTokens if themeMode == "dark" else lightTokens)
+    attrLightVars = formatCssBlock(":root[data-pgtheme='light']", lightTokens)
+    attrDarkVars = formatCssBlock(":root[data-pgtheme='dark']", darkTokens)
 
     css = f"""<style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
@@ -117,6 +119,8 @@ def buildStylesheet(themeMode):
 {lightVars}
 {darkMediaVars}
 {explicitVars}
+{attrLightVars}
+{attrDarkVars}
 
 /* Base typography and app surfaces */
 html, body, .stApp, [data-testid="stAppViewContainer"] {{
@@ -1520,7 +1524,110 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
     return css
 
 
+# Keep CSS variables, data-pgtheme attribute, and Plotly charts synced with live theme menu toggles
+def buildThemeSyncScript():
+    palettesJson = (
+        '{"light":{'
+        '"primary":"#0F766E","muted":"#64748B","text":"#0F172A","border":"#E2E8F0",'
+        '"card":"#FFFFFF","tipBg":"#0F172A","tipBorder":"#0F172A","tipText":"#FFFFFF",'
+        '"medText":"#D97706","highText":"#DC2626"'
+        '},"dark":{'
+        '"primary":"#2DD4BF","muted":"#94A3B8","text":"#E6EDF5","border":"#223044",'
+        '"card":"#121B27","tipBg":"#0A1018","tipBorder":"#223044","tipText":"#E6EDF5",'
+        '"medText":"#FFB77D","highText":"#FFB4AB"'
+        "}}"
+    )
+    return (
+        "<script>(function(){"
+        f"const P={palettesJson};"
+        "function resolveMode(){"
+        "const qs=new URLSearchParams(window.location.search).get('embed_options')||'';"
+        "if(qs.includes('dark_theme'))return 'dark';"
+        "if(qs.includes('light_theme'))return 'light';"
+        "let raw='';"
+        "try{raw=(window.localStorage.getItem('stActiveTheme-/-v2')||'').toLowerCase();}catch(e){}"
+        "if(raw.includes('dark'))return 'dark';"
+        "if(raw.includes('light'))return 'light';"
+        "return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';"
+        "}"
+        "function swapColor(val,from,to){"
+        "if(typeof val!=='string')return val;"
+        "let out=val;"
+        "const pairs=[[from.primary,to.primary],[from.muted,to.muted],[from.text,to.text],"
+        "[from.card,to.card],[from.medText,to.medText],[from.highText,to.highText]];"
+        "for(const [a,b] of pairs){if(a&&b&&out.toLowerCase()===a.toLowerCase())return b;if(a&&b)out=out.replaceAll(a,b);}"
+        "return out;"
+        "}"
+        "function syncCharts(mode){"
+        "if(!window.Plotly)return;"
+        "const to=P[mode],from=P[mode==='dark'?'light':'dark'];"
+        "document.querySelectorAll('.js-plotly-plot').forEach(function(gd){"
+        "if(!gd||!gd.layout||!gd.data)return;"
+        "try{"
+        "const update={"
+        "'yaxis.gridcolor':to.border,"
+        "'xaxis.tickfont.color':to.muted,"
+        "'yaxis.tickfont.color':to.muted,"
+        "'font.color':to.muted,"
+        "'hoverlabel.bgcolor':to.tipBg,"
+        "'hoverlabel.bordercolor':to.tipBorder,"
+        "'hoverlabel.font.color':to.tipText"
+        "};"
+        "if(Array.isArray(gd.layout.xaxis&&gd.layout.xaxis.ticktext)){"
+        "update['xaxis.ticktext']=gd.layout.xaxis.ticktext.map(function(t){return swapColor(t,from,to);});"
+        "}"
+        "if(Array.isArray(gd.layout.annotations)){"
+        "gd.layout.annotations.forEach(function(ann,idx){"
+        "if(ann&&ann.font&&ann.font.color){update['annotations['+idx+'].font.color']=swapColor(ann.font.color,from,to);}"
+        "});"
+        "}"
+        "if(Array.isArray(gd.layout.shapes)){"
+        "gd.layout.shapes.forEach(function(sh,idx){"
+        "if(sh&&sh.line&&sh.line.color){update['shapes['+idx+'].line.color']=swapColor(sh.line.color,from,to);}"
+        "});"
+        "}"
+        "window.Plotly.relayout(gd,update);"
+        "gd.data.forEach(function(tr,idx){"
+        "const tu={};let changed=false;"
+        "if(tr.line&&tr.line.color){const c=swapColor(tr.line.color,from,to);if(c!==tr.line.color){tu['line.color']=[c];changed=true;}}"
+        "if(tr.marker&&tr.marker.color){"
+        "if(Array.isArray(tr.marker.color)){tu['marker.color']=[tr.marker.color.map(function(c){return swapColor(c,from,to);})];changed=true;}"
+        "else{tu['marker.color']=[swapColor(tr.marker.color,from,to)];changed=true;}"
+        "}"
+        "if(tr.marker&&tr.marker.line&&tr.marker.line.color){"
+        "if(Array.isArray(tr.marker.line.color)){tu['marker.line.color']=[tr.marker.line.color.map(function(c){return swapColor(c,from,to);})];changed=true;}"
+        "else{tu['marker.line.color']=[swapColor(tr.marker.line.color,from,to)];changed=true;}"
+        "}"
+        "if(changed)window.Plotly.restyle(gd,tu,[idx]);"
+        "});"
+        "}catch(e){}"
+        "});"
+        "}"
+        "let timer=null;"
+        "function applyTheme(){"
+        "const m=resolveMode();"
+        "if(document.documentElement.getAttribute('data-pgtheme')!==m){"
+        "document.documentElement.setAttribute('data-pgtheme',m);"
+        "document.documentElement.style.colorScheme=m;"
+        "}"
+        "syncCharts(m);"
+        "}"
+        "function schedule(){if(timer)clearTimeout(timer);timer=setTimeout(applyTheme,40);}"
+        "applyTheme();"
+        "if(!window.pgThemeInit){"
+        "window.pgThemeInit=true;"
+        "window.addEventListener('storage',applyTheme);"
+        "if(window.matchMedia){window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);}"
+        "document.addEventListener('click',function(){setTimeout(applyTheme,30);setTimeout(applyTheme,180);},true);"
+        "const obs=new MutationObserver(schedule);"
+        "obs.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});"
+        "}"
+        "})();</script>"
+    )
+
+
 def injectStyles():
     themeMode = detectTheme()
     st.html(buildStylesheet(themeMode))
+    st.html(buildThemeSyncScript(), unsafe_allow_javascript=True)
     return themeMode
