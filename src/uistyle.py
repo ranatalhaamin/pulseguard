@@ -1545,7 +1545,7 @@ def buildThemeSyncScript():
         "if(qs.includes('dark_theme'))return 'dark';"
         "if(qs.includes('light_theme'))return 'light';"
         "let raw='';"
-        "try{raw=(window.localStorage.getItem('stActiveTheme-/-v2')||'').toLowerCase();}catch(e){}"
+        "try{raw=(window.localStorage.getItem('stActiveTheme-'+window.location.pathname+'-v2')||'').toLowerCase();}catch(e){}"
         "if(raw.includes('dark'))return 'dark';"
         "if(raw.includes('light'))return 'light';"
         "return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';"
