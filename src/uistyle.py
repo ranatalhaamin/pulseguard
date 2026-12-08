@@ -130,7 +130,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   background-color: var(--pageColor) !important;
 }}
 
-/* Hide deploy button and header decoration while keeping main menu for Settings/Theme */
+/* Hide deploy button and decoration while keeping main menu clickable without blocking mode buttons */
 .stAppDeployButton,
 [data-testid="stAppDeployButton"],
 [data-testid="stDecoration"],
@@ -138,15 +138,19 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   display: none !important;
 }}
 
-[data-testid="stHeader"] {{
+[data-testid="stHeader"],
+[data-testid="stToolbar"] {{
   background: transparent !important;
   height: 36px !important;
-  pointer-events: none;
+  pointer-events: none !important;
 }}
 
-[data-testid="stHeader"] [data-testid="stToolbar"],
-[data-testid="stHeader"] [data-testid="stMainMenu"] {{
-  pointer-events: auto;
+[data-testid="stHeader"] [data-testid="stMainMenu"],
+[data-testid="stHeader"] [data-testid="stMainMenu"] *,
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+[data-testid="stHeader"] [data-testid="stSidebarCollapseButton"],
+[data-testid="stHeader"] [data-testid="stToolbarActions"] button {{
+  pointer-events: auto !important;
 }}
 
 /* Centered 1100px main column with 32px side padding and 24px vertical gaps */
@@ -155,7 +159,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {{
   max-width: 1164px !important;
   margin-left: auto !important;
   margin-right: auto !important;
-  padding: 24px 32px 32px 32px !important;
+  padding: 28px 32px 32px 32px !important;
 }}
 
 [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"],
